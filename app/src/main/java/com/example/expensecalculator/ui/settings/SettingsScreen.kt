@@ -1,5 +1,7 @@
 package com.example.expensecalculator.ui.settings
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.animateColorAsState
 import android.app.TimePickerDialog
 import android.content.Intent
 import android.os.Build
@@ -327,12 +329,28 @@ private fun SecurityCard(enabled: Boolean, lockAfter: Int, vm: MainViewModel) {
             if (enabled) {
                 Text("Lock again after leaving the app", style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(start = 20.dp, top = 4.dp))
+                // Equal-width segments so all four options always fit, even on small phones.
                 Row(
-                    Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+                        .clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(3.dp),
                 ) {
-                    listOf(0 to "Immediately", 30 to "30 sec", 60 to "1 min", 300 to "5 min").forEach { (sec, label) ->
-                        FilterChip(lockAfter == sec, { vm.setLockAfter(sec) }, { Text(label) })
+                    listOf(0 to "Instantly", 30 to "30 sec", 60 to "1 min", 300 to "5 min").forEach { (sec, label) ->
+                        val sel = lockAfter == sec
+                        val bg by animateColorAsState(
+                            if (sel) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant, label = "lockSeg",
+                        )
+                        Box(
+                            Modifier.weight(1f).clip(RoundedCornerShape(11.dp)).background(bg)
+                                .clickable { vm.setLockAfter(sec) }.padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                label, maxLines = 1, softWrap = false,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (sel) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
                 }
             }

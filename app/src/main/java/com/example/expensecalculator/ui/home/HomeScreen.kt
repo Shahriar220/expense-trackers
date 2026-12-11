@@ -58,6 +58,7 @@ import com.example.expensecalculator.ui.books.BookSwitcherSheet
 import com.example.expensecalculator.ui.books.InviteBanner
 import com.example.expensecalculator.ui.books.JoinBookDialog
 import com.example.expensecalculator.ui.components.AnimatedMoney
+import com.example.expensecalculator.ui.components.AppLogoLoader
 import com.example.expensecalculator.ui.split.BalanceSummaryCard
 import com.example.expensecalculator.ui.components.AppCard
 import com.example.expensecalculator.ui.components.Avatar
@@ -69,6 +70,12 @@ import com.example.expensecalculator.ui.components.SectionTitle
 import com.example.expensecalculator.ui.components.TransactionRow
 import com.example.expensecalculator.ui.components.colorValue
 import com.example.expensecalculator.ui.theme.LocalHeroGradient
+import com.example.expensecalculator.ui.theme.LightStatusBarIcons
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.ui.platform.LocalDensity
 import com.example.expensecalculator.util.formatMoney
 import com.example.expensecalculator.util.label
 import java.time.YearMonth
@@ -99,10 +106,14 @@ fun HomeScreen(
         books.orEmpty(), book?.id, vm::selectBook, { showCreate = true }, { showJoin = true }, { showSwitcher = false },
         myUid = user?.uid, invites = invites, onAcceptInvite = vm::acceptInvite,
     )
-    if (showCreate) BookEditorDialog("New book", showType = true, onConfirm = vm::createBook, onDismiss = { showCreate = false })
+    if (showCreate) BookEditorDialog("New book", showType = true, showInvites = true, onConfirm = vm::createBook, onDismiss = { showCreate = false })
     if (showJoin) JoinBookDialog(onJoin = { vm.joinWithCode(it) }, onDismiss = { showJoin = false })
 
     val b = book
+    if (b == null && books == null && invites.isEmpty()) {
+        AppLogoLoader("Loading your books…")
+        return
+    }
     if (b == null) {
         Column(Modifier.fillMaxSize().statusBarsPadding().padding(16.dp)) {
             invites.forEach { inv ->
@@ -132,8 +143,20 @@ fun HomeScreen(
     val topCats = Analytics.byCategory(b, txs).take(4)
     val projected = Analytics.projectedSpend(txs, month)
 
+    // White status bar icons only while the gradient header is behind the status bar.
+    val listState = rememberLazyListState()
+    val statusBarPx = WindowInsets.statusBars.getTop(LocalDensity.current)
+    val heroUnderStatusBar by remember {
+        derivedStateOf {
+            val first = listState.layoutInfo.visibleItemsInfo.firstOrNull()
+            first == null || (first.index == 0 && first.offset + first.size > statusBarPx)
+        }
+    }
+    LightStatusBarIcons(heroUnderStatusBar)
+
     LazyColumn(
         Modifier.fillMaxSize(),
+        state = listState,
         contentPadding = PaddingValues(bottom = 96.dp),
     ) {
         item {

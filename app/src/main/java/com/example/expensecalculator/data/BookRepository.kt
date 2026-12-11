@@ -1,7 +1,9 @@
 package com.example.expensecalculator.data
 
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FieldValue
+import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
@@ -56,11 +58,14 @@ class BookRepository(private val db: FirebaseFirestore) {
                 "categoryBudgets" to emptyMap<String, Double>(),
                 "customCategories" to emptyList<Any>(),
                 "splitMode" to splitMode,
+                "roles" to emptyMap<String, Any>(),
+                "inviteRoles" to emptyMap<String, Any>(),
+                "codeAccess" to Access.DEFAULT.toMap(),
                 "guests" to emptyMap<String, String>(),
                 "createdAt" to FieldValue.serverTimestamp(),
             ),
         )
-        batch.set(codes.document(code), mapOf("bookId" to ref.id, "createdBy" to user.uid))
+        batch.set(codes.document(code), mapOf("bookId" to ref.id, "createdBy" to user.uid, "access" to Access.DEFAULT.toMap()))
         batch.commit().await()
         return ref.id
     }
@@ -80,22 +85,47 @@ class BookRepository(private val db: FirebaseFirestore) {
         books.document(bookId).update("customCategories", list.map { it.toMap() }).await()
     }
 
-    suspend fun inviteEmail(bookId: String, email: String) {
-        books.document(bookId)
-            .update("invitedEmails", FieldValue.arrayUnion(email.trim().lowercase())).await()
+    /** Invites an email address; they join with [access] when they accept. */
+    suspend fun inviteEmail(bookId: String, email: String, access: Access) {
+        val e = email.trim().lowercase()
+        books.document(bookId).update(
+            FieldPath.of("inviteRoles", emailKey(e)), access.toMap(),
+            "invitedEmails", FieldValue.arrayUnion(e),
+        ).await()
+    }
+
+    suspend fun setInviteAccess(bookId: String, email: String, access: Access) {
+        books.document(bookId).update(FieldPath.of("inviteRoles", emailKey(email)), access.toMap()).await()
     }
 
     suspend fun cancelInvite(bookId: String, email: String) {
-        books.document(bookId).update("invitedEmails", FieldValue.arrayRemove(email)).await()
+        books.document(bookId).update(
+            "invitedEmails", FieldValue.arrayRemove(email),
+            FieldPath.of("inviteRoles", emailKey(email)), FieldValue.delete(),
+        ).await()
     }
 
     suspend fun regenerateCode(book: Book) {
         val code = newCode()
         val batch = db.batch()
-        batch.set(codes.document(code), mapOf("bookId" to book.id, "createdBy" to book.ownerId))
+        batch.set(codes.document(code), mapOf("bookId" to book.id, "createdBy" to book.ownerId, "access" to book.codeAccess.toMap()))
         batch.update(books.document(book.id), "inviteCode", code)
         if (book.inviteCode.isNotBlank()) batch.delete(codes.document(book.inviteCode))
         batch.commit().await()
+    }
+
+    /** The role people get when they join with the invite code. */
+    suspend fun setCodeAccess(book: Book, access: Access) {
+        val batch = db.batch()
+        batch.update(books.document(book.id), "codeAccess", access.toMap())
+        if (book.inviteCode.isNotBlank()) {
+            batch.set(codes.document(book.inviteCode), mapOf("bookId" to book.id, "access" to access.toMap()), SetOptions.merge())
+        }
+        batch.commit().await()
+    }
+
+    suspend fun setMemberAccess(bookId: String, uid: String, access: Access) {
+        books.document(bookId).update("roles.$uid", access.toMap()).await()
     }
 
     /** Joins a book using the 6 character code a member shared. Returns the book id. */
@@ -104,10 +134,13 @@ class BookRepository(private val db: FirebaseFirestore) {
         val codeDoc = codes.document(code).get().await()
         val bookId = codeDoc.getString("bookId")
             ?: throw IllegalArgumentException("That invite code doesn't exist. Check it and try again.")
+        // The role comes from the code; rules check it matches, so nobody can pick their own.
+        val access = (codeDoc.get("access") as? Map<*, *>) ?: Access.DEFAULT.toMap()
         books.document(bookId).update(
             mapOf(
                 "memberIds" to FieldValue.arrayUnion(user.uid),
                 "members.${user.uid}" to memberMap(user),
+                "roles.${user.uid}" to access,
                 // Rules check this matches the book's current code and the caller's uid.
                 "lastJoin" to mapOf("uid" to user.uid, "code" to code),
             )
@@ -115,11 +148,12 @@ class BookRepository(private val db: FirebaseFirestore) {
         return bookId
     }
 
-    suspend fun acceptInvite(user: FirebaseUser, bookId: String) {
-        books.document(bookId).update(
+    suspend fun acceptInvite(user: FirebaseUser, book: Book) {
+        books.document(book.id).update(
             mapOf(
                 "memberIds" to FieldValue.arrayUnion(user.uid),
                 "members.${user.uid}" to memberMap(user),
+                "roles.${user.uid}" to book.inviteAccess(user.email ?: "").toMap(),
                 "invitedEmails" to FieldValue.arrayRemove(user.email?.lowercase()),
             )
         ).await()
@@ -135,6 +169,7 @@ class BookRepository(private val db: FirebaseFirestore) {
             mapOf(
                 "memberIds" to FieldValue.arrayRemove(uid),
                 "members.$uid" to FieldValue.delete(),
+                "roles.$uid" to FieldValue.delete(),
             )
         ).await()
     }

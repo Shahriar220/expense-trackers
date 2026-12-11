@@ -8,6 +8,13 @@ import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import android.os.SystemClock
+import com.example.expensecalculator.ui.components.AppLogoLoader
+import androidx.activity.SystemBarStyle
+import android.graphics.Color
+import androidx.compose.runtime.DisposableEffect
+import com.example.expensecalculator.ui.theme.StatusBarIcons
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedVisibility
@@ -47,7 +54,20 @@ class MainActivity : FragmentActivity() {
     private var openAdd by mutableStateOf(false)
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Logo launch screen; stays up until settings and the first data are ready
+        // (at most ~2.5s), then fades away.
+        val splash = installSplashScreen()
         super.onCreate(savedInstanceState)
+        val started = SystemClock.uptimeMillis()
+        splash.setKeepOnScreenCondition {
+            val loading = vm.firebaseReady &&
+                (vm.settings.value == null || (vm.user.value != null && vm.books.value == null))
+            loading && SystemClock.uptimeMillis() - started < 2500
+        }
+        splash.setOnExitAnimationListener { provider ->
+            provider.view.animate().alpha(0f).setDuration(260L)
+                .withEndAction { provider.remove() }.start()
+        }
         enableEdgeToEdge()
         handleIntent(intent)
         setContent {
@@ -65,6 +85,17 @@ class MainActivity : FragmentActivity() {
                 ThemeMode.DARK -> true
                 else -> isSystemInDarkTheme()
             }
+            // Status/navigation bar icons follow the app's theme, not the phone's dark mode.
+            val lightIcons = dark || StatusBarIcons.wantsLight
+            DisposableEffect(dark, lightIcons) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (lightIcons) SystemBarStyle.dark(Color.TRANSPARENT)
+                    else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
+                    navigationBarStyle = if (dark) SystemBarStyle.dark(Color.argb(0x80, 0x1b, 0x1b, 0x1b))
+                    else SystemBarStyle.light(Color.argb(0xe6, 0xFF, 0xFF, 0xFF), Color.argb(0x80, 0x1b, 0x1b, 0x1b)),
+                )
+                onDispose { }
+            }
             val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
                 vm.onPushPermissionResult()
             }
@@ -81,10 +112,7 @@ class MainActivity : FragmentActivity() {
             ) {
                 when {
                     !vm.firebaseReady -> FirebaseSetupScreen()
-                    settings == null -> Box(
-                        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
-                        contentAlignment = Alignment.Center,
-                    ) { CircularProgressIndicator() }
+                    settings == null -> AppLogoLoader()
                     else -> Box(Modifier.fillMaxSize()) {
                         Crossfade(user != null, label = "auth") { signedIn ->
                             if (signedIn) AppNav(vm, openAdd) { openAdd = false } else LoginScreen()

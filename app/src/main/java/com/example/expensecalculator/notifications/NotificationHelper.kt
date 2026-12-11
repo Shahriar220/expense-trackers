@@ -1,5 +1,12 @@
 package com.example.expensecalculator.notifications
 
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Shader
+import androidx.core.graphics.drawable.toBitmap
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -64,6 +71,7 @@ object NotificationHelper {
         )
         val n = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
+            .setLargeIcon(logo(context))
             .setColor(0xFF0E7C86.toInt())
             .setContentTitle(title)
             .setContentText(text)
@@ -79,4 +87,20 @@ object NotificationHelper {
         } catch (_: SecurityException) {
         }
     }
+
+    @Volatile private var logoBitmap: Bitmap? = null
+
+    /** Full-colour app logo shown beside each notification (rendered once, then reused). */
+    private fun logo(context: Context): Bitmap? = logoBitmap ?: runCatching {
+        val size = (64 * context.resources.displayMetrics.density).toInt()
+        val drawable = ContextCompat.getDrawable(context, R.drawable.ic_logo) ?: return null
+        val square = drawable.toBitmap(size, size)
+        // Round the corners like the launcher icon.
+        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(square, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
+        val r = size * 0.28f
+        canvas.drawRoundRect(RectF(0f, 0f, size.toFloat(), size.toFloat()), r, r, paint)
+        out
+    }.getOrNull()?.also { logoBitmap = it }
 }

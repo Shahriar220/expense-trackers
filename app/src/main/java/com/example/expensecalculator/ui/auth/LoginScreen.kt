@@ -20,7 +20,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
@@ -57,6 +56,8 @@ import androidx.compose.ui.unit.dp
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import com.example.expensecalculator.container
 import com.example.expensecalculator.ui.theme.LocalHeroGradient
+import com.example.expensecalculator.ui.components.AppLogo
+import com.example.expensecalculator.ui.theme.LightStatusBarIcons
 import kotlinx.coroutines.launch
 
 @Composable
@@ -88,6 +89,7 @@ fun LoginScreen() {
         }
     }
 
+    LightStatusBarIcons() // gradient header sits behind the status bar
     Column(
         Modifier
             .fillMaxSize()
@@ -105,12 +107,7 @@ fun LoginScreen() {
         ) {
             Column {
                 Spacer(Modifier.height(24.dp))
-                Box(
-                    Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(Color.White.copy(alpha = 0.2f)),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Filled.AccountBalanceWallet, null, tint = Color.White, modifier = Modifier.size(30.dp))
-                }
+                AppLogo(64.dp)
                 Spacer(Modifier.height(20.dp))
                 Text(
                     "Spend smarter,\ntogether.", color = Color.White,

@@ -54,9 +54,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.expensecalculator.ui.MainViewModel
+import com.example.expensecalculator.data.Access
+import com.example.expensecalculator.data.Permission
+import com.example.expensecalculator.data.Role
 import com.example.expensecalculator.ui.components.AppCard
 import com.example.expensecalculator.ui.components.Avatar
 import com.example.expensecalculator.ui.components.SectionTitle
+
+private sealed interface RoleTarget {
+    data object NewInvite : RoleTarget
+    data object Code : RoleTarget
+    data class Pending(val email: String) : RoleTarget
+    data class Member(val uid: String) : RoleTarget
+}
 
 @Suppress("DEPRECATION")
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,8 +78,36 @@ fun ShareScreen(vm: MainViewModel, onBack: () -> Unit) {
     val clipboard = LocalClipboardManager.current
     val b = book ?: return
     val isOwner = b.ownerId == user?.uid
+    val me = user?.uid
+    val myAccess = b.accessOf(me)
+    val canManage = myAccess.can(Permission.MANAGE_MEMBERS)
+    val canEditBook = myAccess.can(Permission.MANAGE_BOOK)
 
     var email by remember { mutableStateOf("") }
+    var inviteAccess by remember { mutableStateOf(Access.DEFAULT) }
+    /** Which role the role sheet is editing. */
+    var roleTarget by remember { mutableStateOf<RoleTarget?>(null) }
+
+    roleTarget?.let { t ->
+        when (t) {
+            RoleTarget.NewInvite -> RoleSheet(
+                "Role for the invite", "Choose what they can do once they join. You can change it later.",
+                inviteAccess, "Invite", onConfirm = { inviteAccess = it }, onDismiss = { roleTarget = null },
+            )
+            RoleTarget.Code -> RoleSheet(
+                "Role for the invite code", "Everyone who joins with code ${b.inviteCode} gets this role.",
+                b.codeAccess, "Join", onConfirm = vm::setCodeAccess, onDismiss = { roleTarget = null },
+            )
+            is RoleTarget.Pending -> RoleSheet(
+                "Role for ${t.email}", "Applies when they accept the invite.",
+                b.inviteAccess(t.email), "Invite", onConfirm = { vm.setInviteAccess(t.email, it) }, onDismiss = { roleTarget = null },
+            )
+            is RoleTarget.Member -> RoleSheet(
+                "Role for ${b.memberName(t.uid)}", "Takes effect right away on all their devices.",
+                b.accessOf(t.uid), "Save", onConfirm = { vm.setMemberAccess(t.uid, it) }, onDismiss = { roleTarget = null },
+            )
+        }
+    }
     var editBook by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
 
@@ -79,7 +117,7 @@ fun ShareScreen(vm: MainViewModel, onBack: () -> Unit) {
     if (editBook) BookEditorDialog(
         "Edit book", b.name, b.emoji, b.currency, "Save",
         initialSplit = b.splitMode, showType = true,
-        onConfirm = { n, e, c, split -> vm.updateBook(mapOf("name" to n, "emoji" to e, "currency" to c, "splitMode" to split)) },
+        onConfirm = { n, e, c, split, _ -> vm.updateBook(mapOf("name" to n, "emoji" to e, "currency" to c, "splitMode" to split)) },
         onDismiss = { editBook = false },
     )
     confirm?.let { (msg, action) ->
@@ -96,18 +134,32 @@ fun ShareScreen(vm: MainViewModel, onBack: () -> Unit) {
         TopAppBar(
             title = { Text("Share & members") },
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-            actions = { IconButton(onClick = { editBook = true }) { Icon(Icons.Filled.Edit, "Edit book") } },
+            actions = { if (canEditBook) IconButton(onClick = { editBook = true }) { Icon(Icons.Filled.Edit, "Edit book") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 32.dp)) {
             item {
                 Text("${b.emoji} ${b.name}", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Everyone in this book can add, edit and see all transactions. Changes sync in real time and work offline.",
+                    "Everyone here sees the same book, synced in real time. Roles decide who can add, change or delete.",
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                Spacer(Modifier.height(12.dp))
+                AppCard {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(roleIcon(myAccess.role), null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Your role: ${myAccess.role.label}", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                if (myAccess.role == Role.OWNER) "You can do everything, including deleting the book." else myAccess.summary(),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
             }
-            item {
+            if (canManage) item {
                 SectionTitle("Invite code")
                 AppCard {
                     Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
@@ -116,8 +168,11 @@ fun ShareScreen(vm: MainViewModel, onBack: () -> Unit) {
                             fontFamily = FontFamily.Monospace, fontSize = 36.sp, letterSpacing = 4.sp,
                             color = MaterialTheme.colorScheme.primary,
                         )
-                        Text("Share this code with your partner", style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                            Text("People who join with it become ", style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            RoleChip(b.codeAccess.role) { roleTarget = RoleTarget.Code }
+                        }
                         Spacer(Modifier.height(12.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilledTonalButton(onClick = { clipboard.setText(AnnotatedString(b.inviteCode)) }) {
@@ -129,14 +184,14 @@ fun ShareScreen(vm: MainViewModel, onBack: () -> Unit) {
                             }) {
                                 Icon(Icons.Filled.Share, null); Spacer(Modifier.width(6.dp)); Text("Share")
                             }
-                            if (isOwner) IconButton(onClick = {
+                            IconButton(onClick = {
                                 confirm = "The old code will stop working. People who already joined stay in the book." to vm::regenerateCode
                             }) { Icon(Icons.Filled.Refresh, "New code") }
                         }
                     }
                 }
             }
-            item {
+            if (canManage) item {
                 SectionTitle("Invite by email")
                 AppCard {
                     Column {
@@ -145,6 +200,10 @@ fun ShareScreen(vm: MainViewModel, onBack: () -> Unit) {
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(8.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) {
+                            Text("Invite as ", style = MaterialTheme.typography.bodyMedium)
+                            RoleChip(inviteAccess.role) { roleTarget = RoleTarget.NewInvite }
+                        }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             OutlinedTextField(
                                 email, { email = it.trim() }, placeholder = { Text("wife@gmail.com") }, singleLine = true,
@@ -153,7 +212,7 @@ fun ShareScreen(vm: MainViewModel, onBack: () -> Unit) {
                             )
                             IconButton(
                                 onClick = {
-                                    vm.inviteEmail(email)
+                                    vm.inviteEmail(email, inviteAccess)
                                     // Also open the user's email app with the code, so the invitee gets a heads-up.
                                     val mail = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:")).apply {
                                         putExtra(Intent.EXTRA_EMAIL, arrayOf(email))
@@ -168,8 +227,11 @@ fun ShareScreen(vm: MainViewModel, onBack: () -> Unit) {
                         }
                         b.invitedEmails.forEach { e ->
                             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                                Text(e, Modifier.weight(1f))
-                                Text("Pending", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Column(Modifier.weight(1f)) {
+                                    Text(e, maxLines = 1)
+                                    Text("Pending", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                RoleChip(b.inviteAccess(e).role) { roleTarget = RoleTarget.Pending(e) }
                                 IconButton(onClick = { vm.cancelInvite(e) }) { Icon(Icons.Filled.Close, "Cancel invite") }
                             }
                         }
@@ -191,11 +253,15 @@ fun ShareScreen(vm: MainViewModel, onBack: () -> Unit) {
                                         style = MaterialTheme.typography.titleSmall,
                                     )
                                     Text(
-                                        (if (uid == b.ownerId) "Owner · " else "") + (m?.email ?: ""),
+                                        m?.email ?: "",
                                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1,
                                     )
                                 }
-                                if (isOwner && uid != user?.uid) {
+                                val access = b.accessOf(uid)
+                                val editable = canManage && uid != b.ownerId && uid != me
+                                RoleChip(access.role, if (editable) ({ roleTarget = RoleTarget.Member(uid) }) else null)
+                                if (editable) {
                                     IconButton(onClick = {
                                         confirm = "Remove ${m?.name ?: "this member"} from ${b.name}? Their past transactions stay." to { vm.removeMember(uid) }
                                     }) { Icon(Icons.Filled.PersonRemove, "Remove") }

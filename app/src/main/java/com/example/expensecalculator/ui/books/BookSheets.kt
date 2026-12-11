@@ -39,6 +39,11 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.GroupAdd
 import androidx.compose.material.icons.filled.MailOutline
 import androidx.compose.material3.Button
+import com.example.expensecalculator.data.Access
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -258,10 +263,26 @@ fun BookEditorDialog(
     confirmLabel: String = "Create",
     initialSplit: Boolean = false,
     showType: Boolean = false,
-    onConfirm: (name: String, emoji: String, currency: String, splitMode: Boolean) -> Unit,
+    /** Lets the creator invite people (with roles) right away. */
+    showInvites: Boolean = false,
+    onConfirm: (name: String, emoji: String, currency: String, splitMode: Boolean, invites: List<Pair<String, Access>>) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var split by remember { mutableStateOf(initialSplit) }
+    val invites = remember { mutableStateListOf<Pair<String, Access>>() }
+    var inviteEmail by remember { mutableStateOf("") }
+    var inviteAccess by remember { mutableStateOf(Access.DEFAULT) }
+    /** -1: the role for the next invite; otherwise the index of an added invite. */
+    var editingRole by remember { mutableStateOf<Int?>(null) }
+    editingRole?.let { i ->
+        RoleSheet(
+            if (i < 0) "Role for the invite" else "Role for ${invites[i].first}",
+            "Choose what they can do once they join. You can change it later.",
+            if (i < 0) inviteAccess else invites[i].second, "Invite",
+            onConfirm = { a -> if (i < 0) inviteAccess = a else invites[i] = invites[i].first to a },
+            onDismiss = { editingRole = null },
+        )
+    }
     var name by remember { mutableStateOf(initialName) }
     var emoji by remember { mutableStateOf(initialEmoji) }
     var currency by remember { mutableStateOf(initialCurrency) }
@@ -352,9 +373,55 @@ fun BookEditorDialog(
             }
         }
 
+        if (showInvites) {
+            SheetLabel("Invite people (optional)")
+            Column(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.surface)
+                    .border(1.dp, cs.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(20.dp)).padding(12.dp),
+            ) {
+                val valid = android.util.Patterns.EMAIL_ADDRESS.matcher(inviteEmail).matches()
+                fun add() {
+                    if (valid && invites.none { it.first == inviteEmail.lowercase() }) invites += inviteEmail.lowercase() to inviteAccess
+                    inviteEmail = ""
+                }
+                OutlinedTextField(
+                    inviteEmail, { inviteEmail = it.trim() }, placeholder = { Text("name@gmail.com") }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { add() }),
+                    modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+                )
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("as ", style = MaterialTheme.typography.bodyMedium)
+                    RoleChip(inviteAccess.role) { editingRole = -1 }
+                    Spacer(Modifier.weight(1f))
+                    FilledTonalButton(onClick = ::add, enabled = valid) { Icon(Icons.Filled.Add, null); Spacer(Modifier.width(4.dp)); Text("Add") }
+                }
+                invites.forEachIndexed { idx, (e, a) ->
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Avatar(e, 32.dp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(e, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+                        RoleChip(a.role) { editingRole = idx }
+                        IconButton(onClick = { invites.removeAt(idx) }, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Filled.Close, "Remove", Modifier.size(18.dp))
+                        }
+                    }
+                }
+                Text(
+                    "They'll see the invite when they sign in with that email. You can also share an invite code later.",
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+
         Spacer(Modifier.height(24.dp))
         Button(
-            onClick = { onConfirm(name.trim().ifBlank { if (split) "Group trip" else "My Expenses" }, emoji, currency, split); close() },
+            onClick = {
+                val pending = inviteEmail.lowercase().takeIf { android.util.Patterns.EMAIL_ADDRESS.matcher(it).matches() }
+                    ?.let { listOf(it to inviteAccess) }.orEmpty()
+                onConfirm(name.trim().ifBlank { if (split) "Group trip" else "My Expenses" }, emoji, currency, split, invites.toList() + pending)
+                close()
+            },
             modifier = Modifier.fillMaxWidth().height(54.dp), shape = MaterialTheme.shapes.medium,
         ) { Text(confirmLabel, style = MaterialTheme.typography.titleMedium) }
     }

@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.expensecalculator.ui.theme.LocalHeroGradient
+import com.example.expensecalculator.ui.theme.LightStatusBarIcons
 
 /** Full-screen lock shown over the whole app until the user verifies. */
 @Composable
@@ -66,6 +67,8 @@ fun LockScreen(userName: String, onSignOut: () -> Unit) {
             onError = { error = it },
         )
     }
+
+    LightStatusBarIcons()
 
     // Ask straight away so unlocking is a single touch.
     LaunchedEffect(Unit) { if (availability == AppLock.Availability.READY) ask() }

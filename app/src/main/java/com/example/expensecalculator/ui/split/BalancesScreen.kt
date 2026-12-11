@@ -1,5 +1,6 @@
 package com.example.expensecalculator.ui.split
 
+import com.example.expensecalculator.data.Permission
 import android.content.Intent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -96,6 +97,8 @@ fun BalancesScreen(vm: MainViewModel, onBack: () -> Unit, onOpenTx: (String) -> 
     val context = LocalContext.current
 
     val plan = Analytics.settlements(balances)
+    val canSettle = b.canAdd(myUid, TxType.EXPENSE)
+    val canPeople = b.can(myUid, Permission.MANAGE_BOOK)
     val totalSpent = all.orEmpty().filter { it.type == TxType.EXPENSE }.sumOf { it.amount }
     val payments = all.orEmpty().filter { it.type == TxType.SETTLEMENT }
 
@@ -150,21 +153,21 @@ fun BalancesScreen(vm: MainViewModel, onBack: () -> Unit, onOpenTx: (String) -> 
                     }
                 } else AppCard(padding = PaddingValues(vertical = 6.dp)) {
                     Column {
-                        plan.forEach { s -> SettlementRow(b, s, myUid) { settle = s } }
+                        plan.forEach { s -> SettlementRow(b, s, myUid, if (canSettle) ({ settle = s }) else null) }
                     }
                 }
             }
 
             item {
                 SectionTitle("Everyone") {
-                    TextButton(onClick = { addPerson = true }) {
+                    if (canPeople) TextButton(onClick = { addPerson = true }) {
                         Icon(Icons.Filled.PersonAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add person")
                     }
                 }
                 AppCard(padding = PaddingValues(vertical = 6.dp)) {
                     Column {
                         balances.forEach { p ->
-                            PersonRow(b, p, myUid, onRemove = if (p.isGuest) ({ removeGuest = p.id }) else null)
+                            PersonRow(b, p, myUid, onRemove = if (p.isGuest && canPeople) ({ removeGuest = p.id }) else null)
                         }
                     }
                 }
@@ -175,7 +178,7 @@ fun BalancesScreen(vm: MainViewModel, onBack: () -> Unit, onOpenTx: (String) -> 
                 )
             }
 
-            item {
+            if (canSettle) item {
                 OutlinedButton(
                     onClick = { settle = Settlement(myUid, b.peopleIds.firstOrNull { it != myUid } ?: myUid, 0.0) },
                     modifier = Modifier.fillMaxWidth().height(52.dp), shape = MaterialTheme.shapes.medium,
@@ -239,7 +242,7 @@ private fun HeroChip(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-private fun SettlementRow(b: Book, s: Settlement, myUid: String, onSettle: () -> Unit) {
+private fun SettlementRow(b: Book, s: Settlement, myUid: String, onSettle: (() -> Unit)?) {
     val involvesMe = s.fromUid == myUid || s.toUid == myUid
     val money = LocalMoneyColors.current
     Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -264,8 +267,10 @@ private fun SettlementRow(b: Book, s: Settlement, myUid: String, onSettle: () ->
                 },
             )
         }
-        if (involvesMe) Button(onClick = onSettle, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Settle") }
-        else FilledTonalButton(onClick = onSettle, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Settle") }
+        if (onSettle != null) {
+            if (involvesMe) Button(onClick = onSettle, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Settle") }
+            else FilledTonalButton(onClick = onSettle, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Settle") }
+        }
     }
 }
 
@@ -407,7 +412,7 @@ fun SettlementDetail(vm: MainViewModel, b: Book, tx: Transaction, myUid: String,
         TopAppBar(
             title = { Text("Payment") },
             navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-            actions = { IconButton(onClick = { confirm = true }) { Icon(Icons.Filled.Delete, "Delete") } },
+            actions = { if (b.canDelete(myUid, tx)) IconButton(onClick = { confirm = true }) { Icon(Icons.Filled.Delete, "Delete") } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
         Column(

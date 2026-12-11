@@ -81,7 +81,36 @@ data class Book(
     val splitMode: Boolean = false,
     /** People without the app (trip friends), id -> name. */
     val guests: Map<String, String> = emptyMap(),
+    /** uid -> role. Members missing here joined before roles existed ([Access.LEGACY]). */
+    val roles: Map<String, Access> = emptyMap(),
+    /** Role waiting for each email invite, keyed by [emailKey]. */
+    val inviteRoles: Map<String, Access> = emptyMap(),
+    /** Role given to people who join with the invite code. */
+    val codeAccess: Access = Access.DEFAULT,
 ) {
+    fun accessOf(uid: String?): Access = when {
+        uid == null -> Access.of(Role.VIEWER)
+        uid == ownerId -> Access.of(Role.OWNER)
+        else -> roles[uid] ?: Access.LEGACY
+    }
+
+    fun can(uid: String?, p: Permission) = accessOf(uid).can(p)
+
+    fun inviteAccess(email: String): Access = inviteRoles[emailKey(email)] ?: Access.DEFAULT
+
+    private fun perms(type: TxType) = if (type == TxType.INCOME) Permission.INCOME else Permission.EXPENSE
+
+    fun canAdd(uid: String?, type: TxType) = can(uid, perms(type)[0])
+
+    /** Edit anyone's entries, or your own if you're allowed to add that kind. */
+    fun canEdit(uid: String?, tx: Transaction) =
+        can(uid, perms(tx.type)[1]) || (tx.createdBy == uid && canAdd(uid, tx.type))
+
+    fun canDelete(uid: String?, tx: Transaction) =
+        can(uid, perms(tx.type)[2]) || (tx.createdBy == uid && canAdd(uid, tx.type))
+
+    fun canAddAnything(uid: String?) = canAdd(uid, TxType.EXPENSE) || canAdd(uid, TxType.INCOME)
+
     /** Members first (in join order), then guests. */
     val people: List<Person>
         get() = memberIds.map { Person(it, memberName(it), false) } +
@@ -127,6 +156,11 @@ data class Book(
                 splitMode = doc.getBoolean("splitMode") ?: false,
                 guests = (doc.get("guests") as? Map<String, Any?>).orEmpty()
                     .mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap(),
+                roles = (doc.get("roles") as? Map<String, Any?>).orEmpty()
+                    .mapNotNull { (k, v) -> Access.from(v)?.let { k to it } }.toMap(),
+                inviteRoles = (doc.get("inviteRoles") as? Map<String, Any?>).orEmpty()
+                    .mapNotNull { (k, v) -> Access.from(v)?.let { k to it } }.toMap(),
+                codeAccess = Access.from(doc.get("codeAccess")) ?: Access.DEFAULT,
             )
         }
     }

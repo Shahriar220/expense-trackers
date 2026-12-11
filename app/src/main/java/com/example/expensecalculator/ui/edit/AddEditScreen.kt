@@ -1,5 +1,7 @@
 package com.example.expensecalculator.ui.edit
 
+import androidx.compose.material.icons.filled.Lock
+import com.example.expensecalculator.data.Permission
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -101,9 +103,16 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
         return
     }
     val people = b.people
+    val canExpense = b.canAdd(myUid, TxType.EXPENSE)
+    val canIncome = b.canAdd(myUid, TxType.INCOME)
+    val readOnly = existing != null && !b.canEdit(myUid, existing)
+    val canDelete = existing != null && b.canDelete(myUid, existing)
+    val canRecurring = b.can(myUid, Permission.MANAGE_BOOK)
     val splitState = remember(txId, people.size) { SplitState(people, existing) }
 
-    var type by rememberSaveable { mutableStateOf(existing?.type ?: TxType.EXPENSE) }
+    var type by rememberSaveable {
+        mutableStateOf(existing?.type ?: if (!canExpense && canIncome) TxType.INCOME else TxType.EXPENSE)
+    }
     var amountText by rememberSaveable { mutableStateOf(existing?.amount?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "") }
     var title by rememberSaveable { mutableStateOf(existing?.title ?: "") }
     var categoryId by rememberSaveable { mutableStateOf(existing?.categoryId) }
@@ -185,10 +194,10 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
         TopAppBar(
-            title = { Text(if (existing == null) "New transaction" else "Edit transaction") },
+            title = { Text(when { existing == null -> "New transaction"; readOnly -> "Transaction"; else -> "Edit transaction" }) },
             navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             actions = {
-                if (existing != null) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete") }
+                if (canDelete) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete") }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
@@ -200,7 +209,10 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp)
             ) {
-                listOf(TxType.EXPENSE to "Expense", TxType.INCOME to "Income").forEach { (t, label) ->
+                listOf(TxType.EXPENSE to "Expense", TxType.INCOME to "Income").filter { (t, _) ->
+                    // Only offer the kinds this role may add (always show the entry's own kind).
+                    t == existing?.type || (if (t == TxType.INCOME) canIncome else canExpense)
+                }.forEach { (t, label) ->
                     val sel = t == type
                     Box(
                         Modifier.weight(1f).clip(RoundedCornerShape(12.dp))
@@ -332,7 +344,7 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, minLines = 2,
             )
 
-            if (existing == null) {
+            if (existing == null && canRecurring) {
                 Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
@@ -347,7 +359,7 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
                         Frequency.entries.forEach { f -> FilterChip(frequency == f, { frequency = f }, { Text(f.label) }) }
                     }
                 }
-            } else if (existing.createdByName.isNotBlank()) {
+            } else if (existing != null && existing.createdByName.isNotBlank()) {
                 Spacer(Modifier.height(12.dp))
                 Text(
                     "Added by ${if (existing.createdBy == myUid) "you" else existing.createdByName}",
@@ -356,7 +368,20 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
             }
             Spacer(Modifier.height(24.dp))
         }
-        Button(
+        if (readOnly) {
+            Row(
+                Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).clip(MaterialTheme.shapes.medium)
+                    .background(MaterialTheme.colorScheme.surfaceVariant).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    "View only. Your role (${b.accessOf(myUid).role.label}) can't change entries other people added.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        } else Button(
             onClick = ::save,
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).height(56.dp),
             shape = MaterialTheme.shapes.medium,

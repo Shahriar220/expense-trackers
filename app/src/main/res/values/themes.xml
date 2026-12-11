@@ -2,4 +2,11 @@
 <resources>
 
     <style name="Theme.ExpenseCalculator" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Launch screen: the logo on the Ocean teal, shown while the app starts. -->
+    <style name="Theme.ExpenseCalculator.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/splash_background</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash</item>
+        <item name="postSplashScreenTheme">@style/Theme.ExpenseCalculator</item>
+    </style>
 </resources>

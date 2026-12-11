@@ -79,6 +79,7 @@ fun AppNav(vm: MainViewModel, openAddRequest: Boolean, onOpenAddHandled: () -> U
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     val book by vm.currentBook.collectAsStateWithLifecycle()
+    val me by vm.user.collectAsStateWithLifecycle()
     val isTab = tabs.any { it.route == route }
 
     LaunchedEffect(Unit) {
@@ -112,7 +113,7 @@ fun AppNav(vm: MainViewModel, openAddRequest: Boolean, onOpenAddHandled: () -> U
                     currentRoute = route,
                     onSelect = { nav.switchTab(it) },
                     onAdd = { nav.navigate(Routes.edit()) },
-                    addEnabled = book != null,
+                    addEnabled = book?.canAddAnything(me?.uid) == true,
                 )
             }
         },

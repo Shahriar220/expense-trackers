@@ -7,7 +7,10 @@ import androidx.lifecycle.viewModelScope
 import com.example.expensecalculator.container
 import com.example.expensecalculator.data.AppSettings
 import com.example.expensecalculator.data.Book
+import com.example.expensecalculator.data.Access
 import com.example.expensecalculator.data.Analytics
+import com.example.expensecalculator.data.Permission
+import com.example.expensecalculator.data.Role
 import com.example.expensecalculator.data.Category
 import com.example.expensecalculator.data.GUEST_PREFIX
 import com.example.expensecalculator.data.PersonBalance
@@ -118,6 +121,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Post due recurring transactions whenever the active book changes.
         currentBook.map { it?.id }.distinctUntilChanged().filterNotNull().onEach { id ->
             val u = user.value ?: return@onEach
+            if (currentBook.value?.canAddAnything(u.uid) != true) return@onEach
             val posted = runCatching { c.transactions.processDueRules(id, u.uid, u.displayNameOrEmail) }
                 .getOrDefault(emptyList())
             if (posted.isNotEmpty()) send("Added recurring: ${posted.joinToString()}")
@@ -164,6 +168,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- Permissions ----
+
+    /** The signed-in user's role in the current book. */
+    val myAccess: StateFlow<Access> = combine(currentBook, user) { b, u ->
+        b?.accessOf(u?.uid) ?: Access.of(Role.VIEWER)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, Access.of(Role.VIEWER))
+
+    /** True if allowed; otherwise explains why not and returns false. */
+    private fun allowed(p: Permission, what: String): Boolean {
+        val b = currentBook.value ?: return false
+        if (b.can(user.value?.uid, p)) return true
+        send("Your role (${b.accessOf(user.value?.uid).role.label}) can't $what. Ask an admin.")
+        return false
+    }
+
     // ---- Navigation state ----
 
     fun setMonth(m: YearMonth) { _month.value = m }
@@ -183,6 +202,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     ) {
         val u = user.value ?: return
         val book = currentBook.value ?: return
+        val ok = if (existing == null) book.canAdd(u.uid, type)
+        else book.canEdit(u.uid, existing) && book.canAdd(u.uid, type).let { it || existing.type == type }
+        if (!ok) {
+            send("Your role (${book.accessOf(u.uid).role.label}) can't ${if (existing == null) "add" else "change"} this. Ask an admin.")
+            return
+        }
         val tx = Transaction(
             id = existing?.id ?: "", type = type, amount = amount, title = title.trim(),
             categoryId = categoryId, note = note.trim(), paymentMethod = paymentMethod, date = date,
@@ -205,6 +230,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteTransaction(tx: Transaction) {
         val book = currentBook.value ?: return
+        if (!book.canDelete(user.value?.uid, tx)) {
+            send("Your role (${book.accessOf(user.value?.uid).role.label}) can't delete this. Ask an admin.")
+            return
+        }
         c.transactions.delete(book.id, tx.id)
         send("Deleted “${tx.title.ifBlank { book.category(tx.categoryId).name }}”", "Undo") {
             c.transactions.restore(book.id, tx)
@@ -218,6 +247,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val u = user.value ?: return
         val book = currentBook.value ?: return
         if (from == to || amount <= 0) return
+        if (!allowed(Permission.ADD_EXPENSE, "record payments")) return
         val tx = Transaction(
             id = "", type = TxType.SETTLEMENT, amount = amount,
             title = "${book.memberName(from)} paid ${book.memberName(to)}",
@@ -232,7 +262,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun addGuest(name: String) = launchCatching("$name added") {
+    fun addGuest(name: String) = if (!allowed(Permission.MANAGE_BOOK, "add people")) Unit else launchCatching("$name added") {
         val b = currentBook.value ?: return@launchCatching
         val id = GUEST_PREFIX + java.util.UUID.randomUUID().toString().take(8)
         c.books.updateBook(b.id, mapOf("guests.$id" to name.trim()))
@@ -243,7 +273,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         c.books.updateBook(b.id, mapOf("guests.$id" to name.trim()))
     }
 
-    fun removeGuest(id: String) = launchCatching {
+    fun removeGuest(id: String) = if (!allowed(Permission.MANAGE_BOOK, "remove people")) Unit else launchCatching {
         val b = currentBook.value ?: return@launchCatching
         val used = c.transactions.getAll(b.id).any { it.paidBy == id || it.splits.containsKey(id) }
         if (used) {
@@ -269,13 +299,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     // ---- Books & sharing ----
 
-    fun createBook(name: String, emoji: String, currency: String, splitMode: Boolean) = launchCatching("Book created") {
+    fun createBook(
+        name: String, emoji: String, currency: String, splitMode: Boolean,
+        invites: List<Pair<String, Access>> = emptyList(),
+    ) = launchCatching(if (invites.isEmpty()) "Book created" else "Book created · ${invites.size} invite(s) sent") {
         val u = user.value ?: return@launchCatching
         val id = c.books.createBook(u, name, emoji, currency, splitMode)
+        invites.forEach { (email, access) -> c.books.inviteEmail(id, email, access) }
         c.settings.setCurrentBook(id)
     }
 
-    fun updateBook(fields: Map<String, Any?>, msg: String? = "Saved") = launchCatching(msg) {
+    fun updateBook(fields: Map<String, Any?>, msg: String? = "Saved") =
+        if (!allowed(Permission.MANAGE_BOOK, "change book settings")) Unit else launchCatching(msg) {
         val b = currentBook.value ?: return@launchCatching
         c.books.updateBook(b.id, fields)
     }
@@ -290,7 +325,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun acceptInvite(book: Book) = launchCatching("Joined ${book.name}") {
         val u = user.value ?: return@launchCatching
-        c.books.acceptInvite(u, book.id)
+        c.books.acceptInvite(u, book)
         c.settings.setCurrentBook(book.id)
     }
 
@@ -299,21 +334,45 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         c.books.declineInvite(u, book.id)
     }
 
-    fun inviteEmail(email: String) = launchCatching("Invite added for $email") {
-        val b = currentBook.value ?: return@launchCatching
-        c.books.inviteEmail(b.id, email)
-    }
+    fun inviteEmail(email: String, access: Access) =
+        if (!allowed(Permission.MANAGE_MEMBERS, "invite people")) Unit
+        else launchCatching("Invited $email as ${access.role.label}") {
+            val b = currentBook.value ?: return@launchCatching
+            c.books.inviteEmail(b.id, email, access)
+        }
 
-    fun cancelInvite(email: String) = launchCatching {
+    fun setInviteAccess(email: String, access: Access) =
+        if (!allowed(Permission.MANAGE_MEMBERS, "change roles")) Unit
+        else launchCatching("$email will join as ${access.role.label}") {
+            val b = currentBook.value ?: return@launchCatching
+            c.books.setInviteAccess(b.id, email, access)
+        }
+
+    fun setCodeAccess(access: Access) =
+        if (!allowed(Permission.MANAGE_MEMBERS, "change roles")) Unit
+        else launchCatching("People joining with the code become ${access.role.label}") {
+            val b = currentBook.value ?: return@launchCatching
+            c.books.setCodeAccess(b, access)
+        }
+
+    fun setMemberAccess(uid: String, access: Access) =
+        if (!allowed(Permission.MANAGE_MEMBERS, "change roles")) Unit else launchCatching {
+            val b = currentBook.value ?: return@launchCatching
+            if (uid == b.ownerId) { send("The owner always has full access."); return@launchCatching }
+            c.books.setMemberAccess(b.id, uid, access)
+            send("${b.memberName(uid)} is now ${access.role.label}")
+        }
+
+    fun cancelInvite(email: String) = if (!allowed(Permission.MANAGE_MEMBERS, "cancel invites")) Unit else launchCatching {
         val b = currentBook.value ?: return@launchCatching
         c.books.cancelInvite(b.id, email)
     }
 
-    fun regenerateCode() = launchCatching("New invite code created") {
+    fun regenerateCode() = if (!allowed(Permission.MANAGE_MEMBERS, "change the invite code")) Unit else launchCatching("New invite code created") {
         currentBook.value?.let { c.books.regenerateCode(it) }
     }
 
-    fun removeMember(uid: String) = launchCatching("Member removed") {
+    fun removeMember(uid: String) = if (!allowed(Permission.MANAGE_MEMBERS, "remove members")) Unit else launchCatching("Member removed") {
         val b = currentBook.value ?: return@launchCatching
         c.books.removeMember(b.id, uid)
     }
@@ -335,18 +394,21 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setMonthlyBudget(amount: Double) = updateBook(mapOf("monthlyBudget" to amount), "Budget updated")
 
-    fun setCategoryBudget(categoryId: String, amount: Double?) = launchCatching {
+    fun setCategoryBudget(categoryId: String, amount: Double?) =
+        if (!allowed(Permission.MANAGE_BOOK, "change budgets")) Unit else launchCatching {
         val b = currentBook.value ?: return@launchCatching
         c.books.setCategoryBudget(b.id, categoryId, amount)
     }
 
-    fun saveCustomCategory(cat: Category) = launchCatching("Category saved") {
+    fun saveCustomCategory(cat: Category) =
+        if (!allowed(Permission.MANAGE_BOOK, "change categories")) Unit else launchCatching("Category saved") {
         val b = currentBook.value ?: return@launchCatching
         val list = b.customCategories.filter { it.id != cat.id } + cat
         c.books.saveCustomCategories(b.id, list)
     }
 
-    fun deleteCustomCategory(cat: Category) = launchCatching("Category deleted") {
+    fun deleteCustomCategory(cat: Category) =
+        if (!allowed(Permission.MANAGE_BOOK, "change categories")) Unit else launchCatching("Category deleted") {
         val b = currentBook.value ?: return@launchCatching
         c.books.saveCustomCategories(b.id, b.customCategories.filter { it.id != cat.id })
     }
@@ -355,6 +417,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveRule(rule: RecurringRule) {
         val b = currentBook.value ?: return
+        if (!allowed(Permission.MANAGE_BOOK, "set up recurring transactions")) return
         val u = user.value ?: return
         c.transactions.saveRule(b.id, rule.copy(createdBy = rule.createdBy.ifBlank { u.uid }))
         send("Recurring transaction saved")
@@ -366,6 +429,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun deleteRule(rule: RecurringRule) {
         val b = currentBook.value ?: return
+        if (!allowed(Permission.MANAGE_BOOK, "change recurring transactions")) return
         c.transactions.deleteRule(b.id, rule.id)
         send("Recurring transaction removed")
     }
