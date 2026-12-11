@@ -1,0 +1,45 @@
+{
+  "name": "expense-tracker-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "dev:emulator": "VITE_USE_EMULATOR=true vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "lint": "eslint .",
+    "typecheck": "tsc -b",
+    "test": "vitest run src",
+    "test:rules": "vitest run --config vitest.rules.config.ts",
+    "emulators": "firebase emulators:start --only auth,firestore --project demo-expense",
+    "ci:rules": "firebase emulators:exec --only firestore --project demo-expense \"npm run test:rules\"",
+    "deploy": "npm run build && XDG_CONFIG_HOME=\"$HOME/.firebase-cli\" firebase deploy --only hosting --project expense-tracker-1f8fc"
+  },
+  "dependencies": {
+    "firebase": "^13.5.0",
+    "lucide-react": "^1.90.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.4"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "eslint": "^10.16.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "firebase-tools": "^15.39.0",
+    "globals": "^17.15.0",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.75.0",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  }
+}

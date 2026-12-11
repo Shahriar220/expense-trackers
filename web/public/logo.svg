@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="432" height="432">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0F766E"/><stop offset="0.55" stop-color="#0E7490"/><stop offset="1" stop-color="#4F7CEC"/>
+    </linearGradient>
+    <linearGradient id="coin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFD978"/><stop offset="1" stop-color="#F4A93B"/>
+    </linearGradient>
+  </defs>
+  <rect width="108" height="108" fill="url(#bg)"/>
+  <circle cx="92" cy="14" r="30" fill="#FFFFFF" fill-opacity="0.08"/>
+  <circle cx="10" cy="100" r="26" fill="#FFFFFF" fill-opacity="0.06"/>
+  <!-- small coin -->
+  <path fill="url(#coin)" d="M33,42 a11,11 0 1 0 22,0 a11,11 0 1 0 -22,0 z"/>
+  <path fill="#FFFFFF" fill-opacity="0.35" d="M38,42 a6,6 0 1 0 12,0 a6,6 0 1 0 -12,0 z"/>
+  <!-- big coin with = -->
+  <path fill="url(#coin)" d="M50,35 a14,14 0 1 0 28,0 a14,14 0 1 0 -28,0 z"/>
+  <path fill="#B86E12" d="M58.8,30.2 h10.4 a1.5,1.5 0 0 1 0,3 h-10.4 a1.5,1.5 0 0 1 0,-3 z M58.8,36.8 h10.4 a1.5,1.5 0 0 1 0,3 h-10.4 a1.5,1.5 0 0 1 0,-3 z"/>
+  <!-- wallet body -->
+  <path fill="#FFFFFF" d="M34,46 h42 a9,9 0 0 1 9,9 v17 a9,9 0 0 1 -9,9 h-42 a9,9 0 0 1 -9,-9 v-17 a9,9 0 0 1 9,-9 z"/>
+  <path fill="#DCEFF0" d="M25,55 a9,9 0 0 1 9,-9 h42 a9,9 0 0 1 9,9 v1 h-60 z"/>
+  <!-- pocket -->
+  <path fill="#CFE9EA" d="M67,58 h18 v14 h-18 a7,7 0 0 1 -7,-7 a7,7 0 0 1 7,-7 z"/>
+  <path fill="#0E7C86" d="M64.2,65 a3.3,3.3 0 1 0 6.6,0 a3.3,3.3 0 1 0 -6.6,0 z"/>
+</svg>

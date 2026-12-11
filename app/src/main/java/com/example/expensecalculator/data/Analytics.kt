@@ -94,7 +94,8 @@ object Analytics {
         val splits = tx.splits.filterValues { it > 0 }
         return when {
             splits.isEmpty() || tx.splitType == SplitType.EQUAL -> {
-                val ids = splits.keys.toList().ifEmpty { everyone }
+                // Sorted so the leftover cent lands on the same person on every device (web sorts too).
+                val ids = splits.keys.sorted().ifEmpty { everyone }
                 if (ids.isEmpty()) return emptyMap()
                 val cents = Math.round(tx.amount * 100)
                 val base = cents / ids.size

@@ -1,0 +1,112 @@
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router'
+import { firebaseReady } from './data/firebase'
+import { AppProvider, useApp } from './state/app'
+import { Loading, Toasts } from './ui/components/ui'
+import { Shell } from './ui/Shell'
+import { Theme } from './ui/Theme'
+import { Login } from './ui/screens/Login'
+import { Home } from './ui/screens/Home'
+import { BookEditor, InviteCard, JoinBookSheet } from './ui/sheets/BookSheets'
+import { AppLogo, Empty } from './ui/components/ui'
+
+// Less-used screens load on demand to keep the first load small.
+const Activity = lazy(() => import('./ui/screens/Activity'))
+const Insights = lazy(() => import('./ui/screens/Insights'))
+const AddEdit = lazy(() => import('./ui/screens/AddEdit'))
+const Balances = lazy(() => import('./ui/screens/Balances'))
+const Share = lazy(() => import('./ui/screens/Share'))
+const Budgets = lazy(() => import('./ui/screens/Budgets'))
+const Categories = lazy(() => import('./ui/screens/Categories'))
+const Recurring = lazy(() => import('./ui/screens/Recurring'))
+const More = lazy(() => import('./ui/screens/More'))
+
+export default function App() {
+  if (!firebaseReady) return <><Theme /><SetupNeeded /></>
+  return (
+    <AppProvider>
+      <Theme />
+      <BrowserRouter>
+        <Gate />
+      </BrowserRouter>
+      <Toasts />
+    </AppProvider>
+  )
+}
+
+function Gate() {
+  const { user, books, booksError } = useApp()
+  if (user === undefined) return <Loading />
+  if (user === null) return <Login />
+  if (booksError) return <Empty emoji="⚠️" title="Couldn't load your books" text={booksError} />
+  if (books === null) return <Loading label="Loading your books…" />
+  if (books.length === 0) return <Welcome />
+  return (
+    <Shell>
+      <Shortcuts />
+      <Suspense fallback={null}>
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/activity" element={<Activity />} />
+          <Route path="/insights" element={<Insights />} />
+          <Route path="/add" element={<AddEdit />} />
+          <Route path="/tx/:id" element={<AddEdit />} />
+          <Route path="/balances" element={<Balances />} />
+          <Route path="/share" element={<Share />} />
+          <Route path="/budgets" element={<Budgets />} />
+          <Route path="/categories" element={<Categories />} />
+          <Route path="/recurring" element={<Recurring />} />
+          <Route path="/more" element={<More />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
+    </Shell>
+  )
+}
+
+/** "N" opens a new transaction, like a compose shortcut. */
+function Shortcuts() {
+  const nav = useNavigate()
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement
+      if (e.metaKey || e.ctrlKey || e.altKey || t.closest('input, textarea, select, [contenteditable], [role=dialog]')) return
+      if (e.key === 'n' || e.key === 'N') { e.preventDefault(); nav('/add') }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [nav])
+  return null
+}
+
+function Welcome() {
+  const { createBook, invites, acceptInvite, declineInvite, signOut } = useApp()
+  const [sheet, setSheet] = useState<'create' | 'join' | null>(null)
+  return (
+    <div className="center" style={{ padding: 20 }}>
+      <div className="card stack" style={{ width: 'min(460px, 100%)', alignItems: 'center', textAlign: 'center', gap: 14 }}>
+        <AppLogo size={64} />
+        <h2 style={{ fontSize: 22, fontWeight: 800 }}>Start your first book</h2>
+        <p className="muted">A book holds shared expenses: one for the household, another for a trip. Invite your family and everyone sees the same numbers.</p>
+        {invites.map((b) => <InviteCard key={b.id} b={b} onAccept={() => acceptInvite(b)} onDecline={() => declineInvite(b)} />)}
+        <button className="btn block" onClick={() => setSheet('create')}>Create a book</button>
+        <button className="btn outline block" onClick={() => setSheet('join')}>Join with invite code</button>
+        <button className="btn text" onClick={signOut}>Sign out</button>
+      </div>
+      {sheet === 'create' && <BookEditor title="New book" confirmLabel="Create book" showType showInvites onConfirm={createBook} onClose={() => setSheet(null)} />}
+      {sheet === 'join' && <JoinBookSheet onClose={() => setSheet(null)} />}
+    </div>
+  )
+}
+
+function SetupNeeded() {
+  return (
+    <div className="center" style={{ padding: 20 }}>
+      <div className="card stack" style={{ width: 'min(520px, 100%)', gap: 12 }}>
+        <AppLogo size={56} />
+        <h2 style={{ fontSize: 20, fontWeight: 800 }}>Firebase isn't configured</h2>
+        <p className="muted">Copy <code>web/.env.example</code> to <code>web/.env.local</code> and fill in the web app config from Firebase console → Project settings → Your apps. Or run <code>npm run dev:emulator</code> to try it locally.</p>
+      </div>
+    </div>
+  )
+}

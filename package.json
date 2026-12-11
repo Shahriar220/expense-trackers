@@ -1,0 +1,13 @@
+{
+  "name": "expense-tracker",
+  "private": true,
+  "description": "Shortcuts so web commands also work from the repository root. The web app lives in web/.",
+  "scripts": {
+    "dev": "npm --prefix web run dev",
+    "build": "npm --prefix web run build",
+    "test": "npm --prefix web test",
+    "lint": "npm --prefix web run lint",
+    "emulators": "npm --prefix web run emulators",
+    "deploy": "npm --prefix web run deploy"
+  }
+}
