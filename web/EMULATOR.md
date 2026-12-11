@@ -14,5 +14,5 @@ Emulator data is wiped when the emulators stop.
 
 | Who | Email | Password |
 |---|---|---|
-| Owner | owner@example.test | Test-V7NSjdF6H3xn |
-| Second member | partner@example.test | Test-V7NSjdF6H3xn |
+| Owner | owner@example.test | any password, 6+ characters |
+| Second member | partner@example.test | any password, 6+ characters |

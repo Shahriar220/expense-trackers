@@ -13,9 +13,28 @@
 .externalNativeBuild
 .cxx
 local.properties
-# Firebase config is project-specific; keep it out of version control if the repo is public
-# app/google-services.json
+# app/google-services.json is committed on purpose: its values are public identifiers,
+# and the Firestore security rules protect the data.
 functions/node_modules/
 
 # Firebase emulator logs
 *-debug.log
+
+# Secrets: never commit these
+*.jks
+*.keystore
+*.p12
+*.pem
+.env
+.env.*
+!.env.example
+*service-account*.json
+sa.json
+
+# Build outputs and local state
+*.apk
+*.aab
+node_modules/
+dist/
+.firebase/
+*.log

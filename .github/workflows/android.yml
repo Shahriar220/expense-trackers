@@ -59,6 +59,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: production
+    permissions:
+      contents: write # to replace the "android-latest" GitHub Release
     env:
       HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
       HAS_FIREBASE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
@@ -96,6 +98,20 @@ jobs:
           name: app-release-${{ github.run_number }}
           path: app/build/outputs/apk/release/app-release.apk
           retention-days: 30
+      - name: Replace the APK on the website's download link
+        if: env.HAS_KEYSTORE == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: 1.${{ github.run_number }}
+        # The web app links to releases/download/android-latest/expense-tracker.apk, so the
+        # old release is deleted and the new one takes the same tag: one APK, always the newest.
+        run: |
+          cp app/build/outputs/apk/release/app-release.apk expense-tracker.apk
+          gh release delete android-latest --cleanup-tag --yes || true
+          gh release create android-latest expense-tracker.apk \
+            --target "$GITHUB_SHA" --latest \
+            --title "Android $VERSION" \
+            --notes "Latest Android build ($VERSION), built from $(git log -1 --pretty=format:'%h: %s'). Install it over the previous version; your data stays in the cloud."
       - name: Send to testers
         if: env.HAS_KEYSTORE == 'true' && env.HAS_FIREBASE == 'true'
         env:
