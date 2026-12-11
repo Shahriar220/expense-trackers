@@ -1,0 +1,413 @@
+package com.example.expensecalculator.ui
+
+import android.app.Application
+import android.content.Context
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.expensecalculator.container
+import com.example.expensecalculator.data.AppSettings
+import com.example.expensecalculator.data.Book
+import com.example.expensecalculator.data.Analytics
+import com.example.expensecalculator.data.Category
+import com.example.expensecalculator.data.GUEST_PREFIX
+import com.example.expensecalculator.data.PersonBalance
+import com.example.expensecalculator.data.SplitType
+import com.example.expensecalculator.data.RecurringRule
+import com.example.expensecalculator.data.ThemeMode
+import com.example.expensecalculator.data.Transaction
+import com.example.expensecalculator.data.TxType
+import com.example.expensecalculator.data.displayNameOrEmail
+import com.example.expensecalculator.notifications.BudgetAlerts
+import com.example.expensecalculator.notifications.WorkScheduler
+import com.example.expensecalculator.util.CsvExporter
+import com.example.expensecalculator.util.formatMoney
+import com.google.firebase.auth.FirebaseUser
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import java.time.YearMonth
+
+data class UiMessage(val text: String, val actionLabel: String? = null, val action: (() -> Unit)? = null)
+
+/** How many months of history are kept live for charts and trends. */
+private const val TREND_MONTHS = 6L
+
+@OptIn(ExperimentalCoroutinesApi::class, FlowPreview::class)
+class MainViewModel(app: Application) : AndroidViewModel(app) {
+
+    private val c = app.container
+    val firebaseReady = c.firebaseReady
+
+    private val sessionStart = System.currentTimeMillis()
+    private val announced = mutableSetOf<String>()
+
+    private val _messages = Channel<UiMessage>(Channel.BUFFERED)
+    val messages = _messages.receiveAsFlow()
+
+    val settings: StateFlow<AppSettings?> =
+        c.settings.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val user: StateFlow<FirebaseUser?> =
+        (if (firebaseReady) c.auth.userFlow else flowOf(null))
+            .stateIn(viewModelScope, SharingStarted.Eagerly, if (firebaseReady) c.auth.currentUser else null)
+
+    /** null while loading. */
+    val books: StateFlow<List<Book>?> = user.flatMapLatest { u ->
+        if (u == null) flowOf(null) else c.books.observeMyBooks(u.uid).map<List<Book>, List<Book>?> { it }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val invites: StateFlow<List<Book>> = user.flatMapLatest { u ->
+        val email = u?.email
+        if (email.isNullOrBlank()) flowOf(emptyList()) else c.books.observeInvites(email)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val currentBook: StateFlow<Book?> = combine(books, settings) { list, s ->
+        list?.firstOrNull { it.id == s?.currentBookId } ?: list?.firstOrNull()
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    private val _month = MutableStateFlow(YearMonth.now())
+    val month: StateFlow<YearMonth> = _month
+
+    /** Transactions for the selected month and the months before it (for trends). */
+    val rangeTxs: StateFlow<List<Transaction>?> = combine(
+        currentBook.map { it?.id }.distinctUntilChanged(), _month
+    ) { id, m -> id to m }.flatMapLatest { (id, m) ->
+        if (id == null) flowOf(null)
+        else c.transactions.observeRange(
+            id, m.minusMonths(TREND_MONTHS - 1).atDay(1), m.plusMonths(1).atDay(1)
+        ).map<List<Transaction>, List<Transaction>?> { it }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val monthTxs: StateFlow<List<Transaction>> = combine(rangeTxs, _month) { txs, m ->
+        txs.orEmpty().filter { YearMonth.from(it.date) == m }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** All-time transactions, loaded only for split books (balances never reset monthly). */
+    val allTxs: StateFlow<List<Transaction>?> = currentBook
+        .map { b -> b?.takeIf { it.splitMode }?.id }.distinctUntilChanged()
+        .flatMapLatest { id ->
+            if (id == null) flowOf(null) else c.transactions.observeAll(id).map<List<Transaction>, List<Transaction>?> { it }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Everyone's balance in the current split book. */
+    val balances: StateFlow<List<PersonBalance>> = combine(currentBook, allTxs) { b, txs ->
+        if (b == null || !b.splitMode || txs == null) emptyList() else Analytics.balances(b, txs)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val rules: StateFlow<List<RecurringRule>> = currentBook.map { it?.id }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else c.transactions.observeRules(id) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    init {
+        // Post due recurring transactions whenever the active book changes.
+        currentBook.map { it?.id }.distinctUntilChanged().filterNotNull().onEach { id ->
+            val u = user.value ?: return@onEach
+            val posted = runCatching { c.transactions.processDueRules(id, u.uid, u.displayNameOrEmail) }
+                .getOrDefault(emptyList())
+            if (posted.isNotEmpty()) send("Added recurring: ${posted.joinToString()}")
+        }.launchIn(viewModelScope)
+
+        // In-app heads-up when another member adds something while the app is open.
+        rangeTxs.filterNotNull().onEach { txs ->
+            val me = user.value?.uid ?: return@onEach
+            val book = currentBook.value ?: return@onEach
+            val fresh = txs.filter {
+                it.createdBy != me && it.createdAtMillis > sessionStart && announced.add(it.id)
+            }
+            fresh.firstOrNull()?.let { t ->
+                val more = if (fresh.size > 1) " (+${fresh.size - 1} more)" else ""
+                send("${t.createdByName} added ${t.title.ifBlank { book.category(t.categoryId).name }} · " +
+                    formatMoney(t.amount, book.currency) + more)
+            }
+            c.settings.setLastCheck(book.id, System.currentTimeMillis())
+        }.launchIn(viewModelScope)
+
+        // Budget alerts while the app is in use.
+        combine(currentBook.filterNotNull(), rangeTxs.filterNotNull()) { b, txs -> b to txs }
+            .debounce(1500)
+            .onEach { (b, txs) ->
+                val now = YearMonth.now()
+                BudgetAlerts.check(getApplication(), c.settings, b, txs.filter { YearMonth.from(it.date) == now })
+            }.launchIn(viewModelScope)
+
+        if (firebaseReady) viewModelScope.launch { c.auth.registerFcmToken() }
+    }
+
+    private fun send(text: String, actionLabel: String? = null, action: (() -> Unit)? = null) {
+        _messages.trySend(UiMessage(text, actionLabel, action))
+    }
+
+    private fun launchCatching(successMsg: String? = null, block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+                successMsg?.let { send(it) }
+            } catch (e: Exception) {
+                send(e.localizedMessage ?: "Something went wrong")
+            }
+        }
+    }
+
+    // ---- Navigation state ----
+
+    fun setMonth(m: YearMonth) { _month.value = m }
+    fun shiftMonth(delta: Long) { _month.value = _month.value.plusMonths(delta) }
+
+    fun selectBook(id: String) = launchCatching { c.settings.setCurrentBook(id) }
+
+    // ---- Transactions ----
+
+    fun findTransaction(id: String): Transaction? =
+        rangeTxs.value?.firstOrNull { it.id == id } ?: allTxs.value?.firstOrNull { it.id == id }
+
+    fun saveTransaction(
+        existing: Transaction?, type: TxType, amount: Double, title: String, categoryId: String,
+        note: String, paymentMethod: String, date: LocalDate, paidBy: String,
+        splitType: SplitType = SplitType.EQUAL, splits: Map<String, Double> = emptyMap(),
+    ) {
+        val u = user.value ?: return
+        val book = currentBook.value ?: return
+        val tx = Transaction(
+            id = existing?.id ?: "", type = type, amount = amount, title = title.trim(),
+            categoryId = categoryId, note = note.trim(), paymentMethod = paymentMethod, date = date,
+            paidBy = paidBy, createdBy = existing?.createdBy ?: u.uid,
+            createdByName = existing?.createdByName ?: u.displayNameOrEmail,
+            createdAtMillis = existing?.createdAtMillis ?: System.currentTimeMillis(),
+            recurringId = existing?.recurringId,
+            splitType = splitType, splits = splits,
+        )
+        c.transactions.save(book.id, tx, u.uid)
+        if (YearMonth.from(date) != _month.value && existing == null) _month.value = YearMonth.from(date)
+        send(
+            when {
+                existing != null -> "Updated"
+                book.memberIds.size > 1 -> "Saved · shared with ${book.memberIds.size - 1} other member(s)"
+                else -> "Saved"
+            }
+        )
+    }
+
+    fun deleteTransaction(tx: Transaction) {
+        val book = currentBook.value ?: return
+        c.transactions.delete(book.id, tx.id)
+        send("Deleted “${tx.title.ifBlank { book.category(tx.categoryId).name }}”", "Undo") {
+            c.transactions.restore(book.id, tx)
+        }
+    }
+
+    // ---- Splitting ----
+
+    /** Records that [from] paid [to] back. Shows up in balances, not in spending. */
+    fun recordSettlement(from: String, to: String, amount: Double, method: String, note: String = "") {
+        val u = user.value ?: return
+        val book = currentBook.value ?: return
+        if (from == to || amount <= 0) return
+        val tx = Transaction(
+            id = "", type = TxType.SETTLEMENT, amount = amount,
+            title = "${book.memberName(from)} paid ${book.memberName(to)}",
+            categoryId = "other", note = note.trim(), paymentMethod = method, date = LocalDate.now(),
+            paidBy = from, createdBy = u.uid, createdByName = u.displayNameOrEmail,
+            createdAtMillis = System.currentTimeMillis(), recurringId = null,
+            splitType = SplitType.EXACT, splits = mapOf(to to amount),
+        )
+        val id = c.transactions.save(book.id, tx, u.uid)
+        send("Recorded: ${tx.title} ${formatMoney(amount, book.currency)}", "Undo") {
+            c.transactions.delete(book.id, id)
+        }
+    }
+
+    fun addGuest(name: String) = launchCatching("$name added") {
+        val b = currentBook.value ?: return@launchCatching
+        val id = GUEST_PREFIX + java.util.UUID.randomUUID().toString().take(8)
+        c.books.updateBook(b.id, mapOf("guests.$id" to name.trim()))
+    }
+
+    fun renameGuest(id: String, name: String) = launchCatching {
+        val b = currentBook.value ?: return@launchCatching
+        c.books.updateBook(b.id, mapOf("guests.$id" to name.trim()))
+    }
+
+    fun removeGuest(id: String) = launchCatching {
+        val b = currentBook.value ?: return@launchCatching
+        val used = c.transactions.getAll(b.id).any { it.paidBy == id || it.splits.containsKey(id) }
+        if (used) {
+            send("${b.memberName(id)} is part of some expenses. Remove them from those first.")
+            return@launchCatching
+        }
+        c.books.updateBook(b.id, mapOf("guests.$id" to com.google.firebase.firestore.FieldValue.delete()))
+        send("${b.memberName(id)} removed")
+    }
+
+    fun setSplitMode(on: Boolean) = updateBook(
+        mapOf("splitMode" to on), if (on) "Split expenses turned on" else "Split expenses turned off",
+    )
+
+    fun exportCsv(context: Context, allTime: Boolean) = launchCatching {
+        val book = currentBook.value ?: return@launchCatching
+        val txs = if (allTime) c.transactions.getAll(book.id) else monthTxs.value
+        if (txs.isEmpty()) {
+            send("Nothing to export"); return@launchCatching
+        }
+        CsvExporter.share(context, book, txs, if (allTime) "all" else _month.value.toString())
+    }
+
+    // ---- Books & sharing ----
+
+    fun createBook(name: String, emoji: String, currency: String, splitMode: Boolean) = launchCatching("Book created") {
+        val u = user.value ?: return@launchCatching
+        val id = c.books.createBook(u, name, emoji, currency, splitMode)
+        c.settings.setCurrentBook(id)
+    }
+
+    fun updateBook(fields: Map<String, Any?>, msg: String? = "Saved") = launchCatching(msg) {
+        val b = currentBook.value ?: return@launchCatching
+        c.books.updateBook(b.id, fields)
+    }
+
+    fun joinWithCode(code: String, onDone: () -> Unit = {}) = launchCatching {
+        val u = user.value ?: return@launchCatching
+        val id = c.books.joinWithCode(u, code)
+        c.settings.setCurrentBook(id)
+        send("Joined! You now share this book.")
+        onDone()
+    }
+
+    fun acceptInvite(book: Book) = launchCatching("Joined ${book.name}") {
+        val u = user.value ?: return@launchCatching
+        c.books.acceptInvite(u, book.id)
+        c.settings.setCurrentBook(book.id)
+    }
+
+    fun declineInvite(book: Book) = launchCatching("Invite declined") {
+        val u = user.value ?: return@launchCatching
+        c.books.declineInvite(u, book.id)
+    }
+
+    fun inviteEmail(email: String) = launchCatching("Invite added for $email") {
+        val b = currentBook.value ?: return@launchCatching
+        c.books.inviteEmail(b.id, email)
+    }
+
+    fun cancelInvite(email: String) = launchCatching {
+        val b = currentBook.value ?: return@launchCatching
+        c.books.cancelInvite(b.id, email)
+    }
+
+    fun regenerateCode() = launchCatching("New invite code created") {
+        currentBook.value?.let { c.books.regenerateCode(it) }
+    }
+
+    fun removeMember(uid: String) = launchCatching("Member removed") {
+        val b = currentBook.value ?: return@launchCatching
+        c.books.removeMember(b.id, uid)
+    }
+
+    fun leaveBook() = launchCatching("You left the book") {
+        val b = currentBook.value ?: return@launchCatching
+        val u = user.value ?: return@launchCatching
+        c.books.removeMember(b.id, u.uid)
+        c.settings.setCurrentBook(null)
+    }
+
+    fun deleteBook() = launchCatching("Book deleted") {
+        val b = currentBook.value ?: return@launchCatching
+        c.books.deleteBook(b)
+        c.settings.setCurrentBook(null)
+    }
+
+    // ---- Budgets & categories ----
+
+    fun setMonthlyBudget(amount: Double) = updateBook(mapOf("monthlyBudget" to amount), "Budget updated")
+
+    fun setCategoryBudget(categoryId: String, amount: Double?) = launchCatching {
+        val b = currentBook.value ?: return@launchCatching
+        c.books.setCategoryBudget(b.id, categoryId, amount)
+    }
+
+    fun saveCustomCategory(cat: Category) = launchCatching("Category saved") {
+        val b = currentBook.value ?: return@launchCatching
+        val list = b.customCategories.filter { it.id != cat.id } + cat
+        c.books.saveCustomCategories(b.id, list)
+    }
+
+    fun deleteCustomCategory(cat: Category) = launchCatching("Category deleted") {
+        val b = currentBook.value ?: return@launchCatching
+        c.books.saveCustomCategories(b.id, b.customCategories.filter { it.id != cat.id })
+    }
+
+    // ---- Recurring ----
+
+    fun saveRule(rule: RecurringRule) {
+        val b = currentBook.value ?: return
+        val u = user.value ?: return
+        c.transactions.saveRule(b.id, rule.copy(createdBy = rule.createdBy.ifBlank { u.uid }))
+        send("Recurring transaction saved")
+        launchCatching {
+            val posted = c.transactions.processDueRules(b.id, u.uid, u.displayNameOrEmail)
+            if (posted.isNotEmpty()) send("Added due: ${posted.joinToString()}")
+        }
+    }
+
+    fun deleteRule(rule: RecurringRule) {
+        val b = currentBook.value ?: return
+        c.transactions.deleteRule(b.id, rule.id)
+        send("Recurring transaction removed")
+    }
+
+    // ---- Settings ----
+
+    fun setTheme(mode: ThemeMode) = launchCatching { c.settings.setTheme(mode) }
+    fun setDynamicColor(on: Boolean) = launchCatching { c.settings.setDynamicColor(on) }
+    fun setPalette(name: String) = launchCatching {
+        c.settings.setPalette(name)
+        c.settings.setDynamicColor(false) // a picked palette wins over wallpaper colors
+    }
+    fun setNotifyNew(on: Boolean) = launchCatching { c.settings.setNotifyNew(on) }
+    fun setNotifyBudget(on: Boolean) = launchCatching { c.settings.setNotifyBudget(on) }
+    fun setNotifyRecurring(on: Boolean) = launchCatching { c.settings.setNotifyRecurring(on) }
+    fun setAppLock(on: Boolean) = launchCatching(if (on) "Fingerprint lock is on" else "Fingerprint lock is off") {
+        c.settings.setAppLock(on)
+        if (on) com.example.expensecalculator.security.AppLock.unlock()
+    }
+    fun setLockAfter(seconds: Int) = launchCatching { c.settings.setLockAfter(seconds) }
+    fun setServerPush(on: Boolean) = launchCatching { c.settings.setServerPush(on) }
+
+    fun setDailyReminder(on: Boolean, hour: Int, minute: Int) = launchCatching {
+        c.settings.setDailyReminder(on, hour, minute)
+        WorkScheduler.scheduleReminder(getApplication(), on, hour, minute)
+    }
+
+    fun updateName(name: String) = launchCatching("Name updated") {
+        c.auth.updateDisplayName(name)
+        // keep the name shown in every shared book in sync
+        val u = user.value ?: return@launchCatching
+        books.value.orEmpty().forEach { b ->
+            c.books.updateBook(b.id, mapOf("members.${u.uid}.name" to name.trim()))
+        }
+    }
+
+    fun signOut(context: Context) = launchCatching {
+        c.auth.signOut(context)
+        c.settings.setCurrentBook(null)
+    }
+
+    fun onPushPermissionResult() {
+        WorkScheduler.scheduleSync(getApplication())
+    }
+}
