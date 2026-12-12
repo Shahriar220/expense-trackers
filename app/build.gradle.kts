@@ -44,6 +44,8 @@ android {
     buildTypes {
         release {
             signingConfigs.findByName("release")?.let { signingConfig = it }
+            // Phones are ARM; leaving out the emulator (x86) libraries keeps the AI runtime's ~24 MB for them out of the APK.
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             optimization {
                 enable = false
             }
@@ -86,6 +88,8 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.biometric)
+    // On-device AI assistant (Gemma 4 E2B through Google's LiteRT-LM runtime).
+    implementation(libs.litertlm.android)
     implementation(libs.androidx.core.splashscreen)
     implementation(libs.androidx.fragment.ktx)
 
@@ -96,4 +100,21 @@ dependencies {
     androidTestImplementation(libs.androidx.junit)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
     debugImplementation(libs.androidx.compose.ui.tooling)
+}
+
+// Scores a real on-device model against the assistant's test set, on this computer (opt-in, never in CI):
+// ./gradlew :app:testDebugUnitTest --tests '*ModelEval*' -PassistantModel=/path/to/model.litertlm
+providers.gradleProperty("assistantModel").orNull?.let { model ->
+    dependencies { testImplementation(libs.litertlm.jvm) }
+    configurations.matching { it.name.endsWith("UnitTestRuntimeClasspath") }.configureEach {
+        exclude(group = "com.google.ai.edge.litertlm", module = "litertlm-android")
+    }
+    tasks.withType<Test>().configureEach {
+        systemProperty("assistant.model", model)
+        systemProperty("assistant.cases", providers.gradleProperty("assistantCases").orNull ?: "")
+        systemProperty("assistant.mode", providers.gradleProperty("assistantMode").orNull ?: "")
+        systemProperty("assistant.gpu", providers.gradleProperty("assistantGpu").orNull ?: "false")
+        maxHeapSize = "2g"
+        outputs.upToDateWhen { false }
+    }
 }

@@ -97,6 +97,8 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
     val user by vm.user.collectAsStateWithLifecycle()
     val b = book ?: return
     val existing = remember(txId) { txId?.let { vm.findTransaction(it) } }
+    // An entry the assistant prepared: it only fills the form; the user still taps Save.
+    val draft = remember(txId) { if (txId == null) vm.takeDraft() else null }
     val myUid = user?.uid ?: ""
     if (existing?.type == TxType.SETTLEMENT) {
         SettlementDetail(vm, b, existing, myUid, onDone)
@@ -111,15 +113,15 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
     val splitState = remember(txId, people.size) { SplitState(people, existing) }
 
     var type by rememberSaveable {
-        mutableStateOf(existing?.type ?: if (!canExpense && canIncome) TxType.INCOME else TxType.EXPENSE)
+        mutableStateOf(existing?.type ?: draft?.type ?: if (!canExpense && canIncome) TxType.INCOME else TxType.EXPENSE)
     }
-    var amountText by rememberSaveable { mutableStateOf(existing?.amount?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "") }
-    var title by rememberSaveable { mutableStateOf(existing?.title ?: "") }
-    var categoryId by rememberSaveable { mutableStateOf(existing?.categoryId) }
+    var amountText by rememberSaveable { mutableStateOf((existing?.amount ?: draft?.amount)?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "") }
+    var title by rememberSaveable { mutableStateOf(existing?.title ?: draft?.title ?: "") }
+    var categoryId by rememberSaveable { mutableStateOf(existing?.categoryId ?: draft?.categoryId) }
     var note by rememberSaveable { mutableStateOf(existing?.note ?: "") }
-    var payment by rememberSaveable { mutableStateOf(existing?.paymentMethod ?: PAYMENT_METHODS.first()) }
-    var dateEpochDay by rememberSaveable { mutableStateOf(existing?.date?.toEpochDay() ?: LocalDate.now().toEpochDay()) }
-    var paidBy by rememberSaveable { mutableStateOf(existing?.paidBy ?: myUid) }
+    var payment by rememberSaveable { mutableStateOf(existing?.paymentMethod ?: draft?.paymentMethod ?: PAYMENT_METHODS.first()) }
+    var dateEpochDay by rememberSaveable { mutableStateOf((existing?.date ?: draft?.date ?: LocalDate.now()).toEpochDay()) }
+    var paidBy by rememberSaveable { mutableStateOf(existing?.paidBy ?: draft?.paidBy ?: myUid) }
     var recurring by rememberSaveable { mutableStateOf(false) }
     var frequency by rememberSaveable { mutableStateOf(Frequency.MONTHLY) }
     var showDate by remember { mutableStateOf(false) }

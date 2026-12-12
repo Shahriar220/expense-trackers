@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.expensecalculator.container
+import com.example.expensecalculator.assistant.DraftEntry
 import com.example.expensecalculator.data.AppSettings
 import com.example.expensecalculator.data.Book
 import com.example.expensecalculator.data.Access
@@ -191,6 +192,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun selectBook(id: String) = launchCatching { c.settings.setCurrentBook(id) }
 
     // ---- Transactions ----
+
+    /** The assistant's prepared entry, picked up once by the Add form. */
+    private var pendingDraft: DraftEntry? = null
+
+    fun openDraft(draft: DraftEntry) { pendingDraft = draft }
+
+    fun takeDraft(): DraftEntry? = pendingDraft.also { pendingDraft = null }
+
+    val assistant get() = c.assistant
 
     fun findTransaction(id: String): Transaction? =
         rangeTxs.value?.firstOrNull { it.id == id } ?: allTxs.value?.firstOrNull { it.id == id }

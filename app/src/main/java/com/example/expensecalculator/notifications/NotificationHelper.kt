@@ -20,6 +20,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.expensecalculator.MainActivity
 import com.example.expensecalculator.R
+import androidx.core.graphics.createBitmap
 
 object NotificationHelper {
     const val CH_ACTIVITY = "activity"
@@ -96,7 +97,7 @@ object NotificationHelper {
         val drawable = ContextCompat.getDrawable(context, R.drawable.ic_logo) ?: return null
         val square = drawable.toBitmap(size, size)
         // Round the corners like the launcher icon.
-        val out = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+        val out = createBitmap(size, size)
         val canvas = Canvas(out)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = BitmapShader(square, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP) }
         val r = size * 0.28f

@@ -1,0 +1,26 @@
+{
+  "about": "Held-out phrasings the rules were NOT tuned on, written after the first model test. Use them to judge whether a model adds anything over the rules. Today is 2026-12-12.",
+  "today": "2026-12-12",
+  "cases": [
+    {"book": "home", "q": "spent twelve hundred on a birthday cake", "draft": {"amount": 1200, "categoryId": "food"}},
+    {"book": "home", "q": "I paid the gas bill, 950 taka", "draft": {"amount": 950, "categoryId": "bills"}},
+    {"book": "home", "q": "add 2000 for the plumber", "draft": {"amount": 2000, "categoryId": "rent"}},
+    {"book": "home", "q": "Bina bought milk and eggs for 340", "draft": {"amount": 340, "categoryId": "groceries"}},
+    {"book": "trip", "q": "Rahim covered breakfast, 600", "draft": {"amount": 600, "categoryId": "food", "paidBy": "g_rahim"}},
+    {"book": "home", "q": "what was my most expensive purchase in october", "tool": {"name": "findEntries", "args": {"largest": true, "month": "2026-10"}}},
+    {"book": "home", "q": "did food cost more in november than in october?", "tool": {"name": "trend", "args": {"category": "food"}}},
+    {"book": "home", "q": "how am I doing this month?", "tool": {"name": "budgetStatus", "args": {}}},
+    {"book": "home", "q": "how much is left for food", "tool": {"name": "budgetStatus", "args": {}}},
+    {"book": "home", "q": "what did I buy on 9 dec", "tool": {"name": "findEntries", "args": {}}},
+    {"book": "home", "q": "show income for november", "tool": {"name": "spending", "args": {"month": "2026-11"}}},
+    {"book": "home", "q": "what's eating my budget", "tool": {"name": "budgetStatus", "args": {}}},
+    {"book": "home", "q": "was netflix more than 1000?", "tool": {"name": "findEntries", "args": {"text": "netflix"}}},
+    {"book": "home", "q": "biggest grocery bill so far", "tool": {"name": "findEntries", "args": {"largest": true, "category": "groceries"}}},
+    {"book": "home", "q": "how much did transport cost in total over the last 6 months", "tool": {"name": "trend", "args": {"months": 6, "category": "transport"}}},
+    {"book": "trip", "q": "who still needs to pay?", "tool": {"name": "balances", "args": {}}},
+    {"book": "home", "q": "how do I remove someone from the book", "help": "Share & members"},
+    {"book": "home", "q": "can my son see the book without adding things", "help": "Viewer"},
+    {"book": "home", "q": "where do I change the currency", "help": "currency"},
+    {"book": "home", "q": "what's the capital of France", "none": true}
+  ]
+}

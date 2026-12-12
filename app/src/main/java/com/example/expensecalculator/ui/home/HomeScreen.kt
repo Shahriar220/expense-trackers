@@ -1,6 +1,9 @@
 package com.example.expensecalculator.ui.home
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import com.example.expensecalculator.assistant.ASSISTANT_NAME
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,12 +25,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ReceiptLong
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -89,6 +94,7 @@ fun HomeScreen(
     onBudgets: () -> Unit,
     onAdd: () -> Unit,
     onBalances: () -> Unit = {},
+    onAssistant: () -> Unit = {},
 ) {
     val books by vm.books.collectAsStateWithLifecycle()
     val book by vm.currentBook.collectAsStateWithLifecycle()
@@ -154,6 +160,7 @@ fun HomeScreen(
     }
     LightStatusBarIcons(heroUnderStatusBar)
 
+    Box(Modifier.fillMaxSize()) {
     LazyColumn(
         Modifier.fillMaxSize(),
         state = listState,
@@ -278,6 +285,16 @@ fun HomeScreen(
                 }
             }
         }
+    }
+    // Shows its name at the top of the list and shrinks to the icon once the user scrolls.
+    val atTop by remember { derivedStateOf { !listState.canScrollBackward } }
+    ExtendedFloatingActionButton(
+        onClick = onAssistant,
+        expanded = atTop,
+        icon = { Icon(Icons.Filled.AutoAwesome, null) },
+        text = { Text("Ask $ASSISTANT_NAME") },
+        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).semantics { contentDescription = "Ask $ASSISTANT_NAME" },
+    )
     }
 }
 

@@ -2,6 +2,7 @@ package com.example.expensecalculator
 
 import android.app.Application
 import android.content.Context
+import com.example.expensecalculator.assistant.AssistantController
 import com.example.expensecalculator.data.AuthRepository
 import com.example.expensecalculator.data.BookRepository
 import com.example.expensecalculator.data.SettingsRepository
@@ -19,7 +20,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /** Simple manual dependency container. */
-class AppContainer(context: Context) {
+class AppContainer(context: Context, scope: CoroutineScope) {
     val firebaseReady: Boolean = FirebaseApp.getApps(context).isNotEmpty()
 
     val settings = SettingsRepository(context)
@@ -37,6 +38,9 @@ class AppContainer(context: Context) {
     val auth by lazy { AuthRepository(FirebaseAuth.getInstance(), db) }
     val books by lazy { BookRepository(db) }
     val transactions by lazy { TransactionRepository(db) }
+
+    /** The on-device assistant. Created on first use; the model itself loads only on the assistant screen. */
+    val assistant by lazy { AssistantController(context, scope, transactions) }
 }
 
 class ExpenseApp : Application() {
@@ -47,7 +51,7 @@ class ExpenseApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
-        container = AppContainer(this)
+        container = AppContainer(this, appScope)
         NotificationHelper.createChannels(this)
         AppLock.install()
         // Keep the lock's settings in sync without blocking start-up.

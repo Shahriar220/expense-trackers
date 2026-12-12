@@ -1,6 +1,7 @@
 package com.example.expensecalculator.ui.settings
 
 import androidx.compose.foundation.shape.RoundedCornerShape
+import com.example.expensecalculator.assistant.ASSISTANT_NAME
 import androidx.compose.animation.animateColorAsState
 import android.app.TimePickerDialog
 import android.content.Intent
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
@@ -90,6 +92,7 @@ fun SettingsScreen(
     onBudgets: () -> Unit,
     onRecurring: () -> Unit,
     onCategories: () -> Unit,
+    onAssistant: () -> Unit = {},
 ) {
     val user by vm.user.collectAsStateWithLifecycle()
     val s by vm.settings.collectAsStateWithLifecycle()
@@ -143,6 +146,7 @@ fun SettingsScreen(
                     SectionTitle("${b.emoji} ${b.name}")
                     AppCard(padding = PaddingValues(vertical = 4.dp)) {
                         Column {
+                            NavRow(Icons.Filled.AutoAwesome, ASSISTANT_NAME, "Ask about your spending, or add entries in plain words", onAssistant)
                             NavRow(Icons.Filled.Group, "Share & members", "${b.memberIds.size} member(s) · invite code ${b.inviteCode}", onShare)
                             NavRow(Icons.Filled.Savings, "Budgets", "Monthly and per-category limits", onBudgets)
                             NavRow(Icons.Filled.Autorenew, "Recurring", "Rent, bills, salary, subscriptions", onRecurring)

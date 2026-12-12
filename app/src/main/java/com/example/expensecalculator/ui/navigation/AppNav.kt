@@ -35,6 +35,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import com.example.expensecalculator.ui.assistant.AssistantScreen
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
@@ -62,6 +63,7 @@ object Routes {
     const val RECURRING = "recurring"
     const val CATEGORIES = "categories"
     const val BALANCES = "balances"
+    const val ASSISTANT = "assistant"
     fun edit(id: String? = null) = if (id == null) "edit" else "edit?id=$id"
 }
 
@@ -132,6 +134,7 @@ fun AppNav(vm: MainViewModel, openAddRequest: Boolean, onOpenAddHandled: () -> U
                             onBudgets = { nav.navigate(Routes.BUDGETS) },
                             onAdd = { nav.navigate(Routes.edit()) },
                             onBalances = { nav.navigate(Routes.BALANCES) },
+                            onAssistant = { nav.navigate(Routes.ASSISTANT) },
                         )
                     }
                 }
@@ -145,6 +148,7 @@ fun AppNav(vm: MainViewModel, openAddRequest: Boolean, onOpenAddHandled: () -> U
                             onBudgets = { nav.navigate(Routes.BUDGETS) },
                             onRecurring = { nav.navigate(Routes.RECURRING) },
                             onCategories = { nav.navigate(Routes.CATEGORIES) },
+                            onAssistant = { nav.navigate(Routes.ASSISTANT) },
                         )
                     }
                 }
@@ -162,6 +166,11 @@ fun AppNav(vm: MainViewModel, openAddRequest: Boolean, onOpenAddHandled: () -> U
                 composable(Routes.RECURRING) { Wrap { RecurringScreen(vm) { nav.popBackStack() } } }
                 composable(Routes.BALANCES) {
                     Wrap { BalancesScreen(vm, onBack = { nav.popBackStack() }, onOpenTx = { nav.navigate(Routes.edit(it)) }) }
+                }
+                composable(Routes.ASSISTANT) {
+                    Wrap {
+                        AssistantScreen(vm, onBack = { nav.popBackStack() }, onReviewDraft = { nav.navigate(Routes.edit()) })
+                    }
                 }
                 composable(Routes.CATEGORIES) { Wrap { CategoriesScreen(vm) { nav.popBackStack() } } }
             }
