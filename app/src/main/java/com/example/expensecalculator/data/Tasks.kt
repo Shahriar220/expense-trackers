@@ -166,7 +166,7 @@ object TaskQueries {
             else -> if (task.assignee != f.assignee) return false
         }
         val q = f.query.trim()
-        if (q.isNotEmpty() && listOf(task.title, task.notes, peopleNames(task.assignee))
+        if (q.isNotEmpty() && listOf(task.title, Notes.plain(task.notes), peopleNames(task.assignee))
                 .none { it.contains(q, ignoreCase = true) }) return false
         return true
     }

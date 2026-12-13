@@ -2,6 +2,7 @@
 // Dates are local "YYYY-MM-DD" strings, so plain string comparison orders them.
 import { addDays, isoOf, todayIso } from './dates'
 import { can, canAddAnything, type Book } from './models'
+import { plainNotes } from './notes'
 
 export type TaskStatus = 'todo' | 'doing' | 'done'
 export type TaskPriority = 'low' | 'medium' | 'high'
@@ -144,7 +145,7 @@ export function matches(t: WorkTask, f: TaskFilter, today: string, firstDay: num
   if (!matchesDue(t, f, today, firstDay)) return false
   if (f.assignee === UNASSIGNED ? t.assignee !== null : f.assignee !== null && t.assignee !== f.assignee) return false
   const q = f.query.trim().toLowerCase()
-  return !q || [t.title, t.notes, names(t.assignee)].some((x) => x.toLowerCase().includes(q))
+  return !q || [t.title, plainNotes(t.notes), names(t.assignee)].some((x) => x.toLowerCase().includes(q))
 }
 
 const cmp = <T>(a: T, b: T) => (a < b ? -1 : a > b ? 1 : 0)

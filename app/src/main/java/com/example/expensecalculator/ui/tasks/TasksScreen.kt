@@ -400,7 +400,7 @@ private fun TaskCard(t: WorkTask, b: Book, myUid: String?, today: LocalDate, onT
                     )
                 }
                 if (t.notes.isNotBlank()) Text(
-                    t.notes, style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                    com.example.expensecalculator.data.Notes.plain(t.notes), style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
                     maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }

@@ -11,6 +11,11 @@ import {
 } from '../../core/tasks'
 import { useApp, useBook } from '../../state/app'
 import { Avatar, Confirm, Empty, Loading, Sheet } from '../components/ui'
+import { NotesEditor, NotesView } from '../components/NotesEditor'
+import { plainNotes } from '../../core/notes'
+
+/** firestore.rules allows 2,000 characters of notes, formatting included. */
+const NOTES_MAX = 2000
 
 const assigneeLabel = (b: Book, a: string, me: string | null) =>
   a === UNASSIGNED ? 'Unassigned' : a === me ? 'Assigned to me' : `Assigned to ${memberName(b, a).split(' ')[0]}`
@@ -135,7 +140,7 @@ function TaskRow({ t, b, today, canToggle, onToggle, onOpen }: {
           {t.minutesSpent && <span aria-label={`Time spent ${formatMinutes(t.minutesSpent)}`}><Clock size={12} />{formatMinutes(t.minutesSpent)}</span>}
           {t.status === 'doing' && <span className="badge doing">In progress</span>}
         </span>
-        {t.notes && <span className="sub" style={{ display: 'block' }}>{t.notes}</span>}
+        {t.notes && <span className="sub" style={{ display: 'block' }}>{plainNotes(t.notes)}</span>}
       </button>
       {t.assignee && <span title={`Assigned to ${memberName(b, t.assignee)}`}><Avatar small name={memberName(b, t.assignee)} id={t.assignee} photo={b.members[t.assignee]?.photoUrl} /></span>}
     </div>
@@ -214,6 +219,7 @@ function TaskEditor({ initial, defaultDue, onClose }: { initial: WorkTask | null
   const [confirm, setConfirm] = useState(false)
 
   const spent = minutesFrom(hours, mins)
+  const notesOk = notes.length <= NOTES_MAX
   // Blank or all zeros means "not tracked"; anything else must be a valid amount.
   const timeOk = spent !== null || (Number(hours || 0) === 0 && Number(mins || 0) === 0)
   const setSpent = (total: number) => {
@@ -225,7 +231,7 @@ function TaskEditor({ initial, defaultDue, onClose }: { initial: WorkTask | null
   const custom = due !== null && !quick.some(([d]) => d === due)
 
   const submit = () => {
-    if (!title.trim() || !timeOk || !canEdit) return
+    if (!title.trim() || !timeOk || !notesOk || !canEdit) return
     saveTask({
       id: initial?.id ?? '', title, notes, status, priority, dueDate: due, assignee, minutesSpent: spent,
       createdBy: initial?.createdBy ?? '', createdByName: initial?.createdByName ?? '',
@@ -241,8 +247,12 @@ function TaskEditor({ initial, defaultDue, onClose }: { initial: WorkTask | null
         <fieldset disabled={!canEdit} className="stack" style={{ gap: 14, border: 0, padding: 0, margin: 0 }}>
           <label className="field"><span>What needs doing?</span>
             <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} /></label>
-          <label className="field"><span>Notes (optional)</span>
-            <textarea className="input" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={2000} style={{ height: 'auto', paddingTop: 12 }} /></label>
+          <div className="field"><span>Notes (optional)</span>
+            {canEdit
+              ? <NotesEditor value={notes} onChange={setNotes} maxLength={NOTES_MAX} label="Notes" />
+              : notes ? <NotesView md={notes} className="card flat" /> : <span className="hint">No notes</span>}
+            {notes.length > NOTES_MAX && <span className="error-text">Notes are too long: {notes.length - NOTES_MAX} characters over. Formatting counts too.</span>}
+          </div>
 
           <div className="field"><span>Status</span>
             <div className="chips">{TASK_STATUSES.map((s) =>
@@ -302,7 +312,7 @@ function TaskEditor({ initial, defaultDue, onClose }: { initial: WorkTask | null
           )}
         </fieldset>
 
-        {canEdit && <button className="btn block" type="submit" disabled={!title.trim() || !timeOk}>{initial ? 'Save' : 'Add task'}</button>}
+        {canEdit && <button className="btn block" type="submit" disabled={!title.trim() || !timeOk || !notesOk}>{initial ? 'Save' : 'Add task'}</button>}
         {initial && canDeleteTask(b, uid, initial) && <button type="button" className="btn danger text" onClick={() => setConfirm(true)}>Delete</button>}
       </form>
       {confirm && initial && <Confirm title="Delete task?" text={`It will be removed for everyone in ${b.name}. You can undo right after.`}
