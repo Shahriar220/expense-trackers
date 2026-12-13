@@ -1,4 +1,4 @@
-import { ChartPie, House, Plus, Receipt, Scale, Settings } from 'lucide-react'
+import { ChartPie, House, ListChecks, Plus, Receipt, Scale, Settings } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { canAddAnything } from '../core/models'
@@ -20,7 +20,9 @@ export function Shell({ children }: { children: ReactNode }) {
   // The add/edit screen has its own Save button at the bottom; keep the bar out of its way.
   const editing = pathname === '/add' || pathname.startsWith('/tx/')
   const active = (p: string) => (p === '/' ? pathname === '/' : pathname.startsWith(p))
-  const side = book?.splitMode ? [...TABS.slice(0, 3), { path: '/balances', label: 'Balances', icon: Scale }, TABS[3]] : TABS
+  // The wide-screen sidebar has room for more than the phone tab bar.
+  const tasksTab = { path: '/tasks', label: 'Tasks', icon: ListChecks }
+  const side = [...TABS.slice(0, 3), tasksTab, ...(book?.splitMode ? [{ path: '/balances', label: 'Balances', icon: Scale }] : []), TABS[3]]
 
   return (
     <div className="shell">

@@ -86,6 +86,65 @@ describe('transactions', () => {
   })
 })
 
+describe('tasks', () => {
+  const task = (db: Firestore, id = 'k1') => doc(db, 'books', 'b1', 'tasks', id)
+  const taskData = (by: string, extra: Record<string, unknown> = {}) => ({
+    title: 'Fix the tap', notes: '', status: 'todo', priority: 'medium', dueDate: Timestamp.now(),
+    assignee: null, createdBy: by, createdByName: by, completedAt: null, ...extra,
+  })
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore() as unknown as Firestore
+      await setDoc(task(db, 'byOwner'), taskData('owner', { assignee: 'viewer' }))
+      await setDoc(task(db, 'byContrib'), taskData('contrib'))
+    })
+  })
+
+  it('lets members read, outsiders not', async () => {
+    await assertSucceeds(getDoc(task(as('viewer'), 'byOwner')))
+    await assertFails(getDoc(task(as('stranger'), 'byOwner')))
+  })
+
+  it('lets everyone but viewers add tasks, only as themselves', async () => {
+    await assertSucceeds(setDoc(task(as('contrib'), 'n1'), taskData('contrib')))
+    await assertFails(setDoc(task(as('viewer'), 'n2'), taskData('viewer')))
+    await assertFails(setDoc(task(as('contrib'), 'n3'), taskData('owner')))
+    await assertFails(setDoc(task(as('stranger'), 'n4'), taskData('stranger')))
+  })
+
+  it('checks the fields', async () => {
+    await assertFails(setDoc(task(as('owner'), 'b1'), taskData('owner', { title: '' })))
+    await assertFails(setDoc(task(as('owner'), 'b2'), taskData('owner', { status: 'blocked' })))
+    await assertFails(setDoc(task(as('owner'), 'b3'), taskData('owner', { priority: 'urgent' })))
+    await assertFails(setDoc(task(as('owner'), 'b4'), taskData('owner', { dueDate: 'tomorrow' })))
+    await assertSucceeds(setDoc(task(as('owner'), 'ok'), taskData('owner', { dueDate: null })))
+    await assertSucceeds(setDoc(task(as('owner'), 't1'), taskData('owner', { minutesSpent: 90 })))
+    await assertSucceeds(setDoc(task(as('owner'), 't2'), taskData('owner', { minutesSpent: null })))
+    await assertFails(setDoc(task(as('owner'), 't3'), taskData('owner', { minutesSpent: 1.5 })))
+    await assertFails(setDoc(task(as('owner'), 't4'), taskData('owner', { minutesSpent: 0 })))
+    await assertFails(setDoc(task(as('owner'), 't5'), taskData('owner', { minutesSpent: 60001 })))
+    await assertFails(setDoc(task(as('owner'), 't6'), taskData('owner', { minutesSpent: '1h' })))
+  })
+
+  it('lets writers edit any task but never change its author', async () => {
+    await assertSucceeds(updateDoc(task(as('contrib'), 'byOwner'), { title: 'Fix both taps' }))
+    await assertFails(updateDoc(task(as('member'), 'byOwner'), { createdBy: 'member' }))
+  })
+
+  it('lets a viewer move only their own task along, and nothing else', async () => {
+    await assertSucceeds(updateDoc(task(as('viewer'), 'byOwner'), { status: 'done', completedAt: Timestamp.now() }))
+    await assertFails(updateDoc(task(as('viewer'), 'byOwner'), { title: 'Mine now' }))
+    await assertFails(updateDoc(task(as('viewer'), 'byContrib'), { status: 'done' }))
+  })
+
+  it('lets authors and managers delete', async () => {
+    await assertFails(deleteDoc(task(as('contrib'), 'byOwner')))
+    await assertFails(deleteDoc(task(as('member'), 'byContrib')))
+    await assertSucceeds(deleteDoc(task(as('contrib'), 'byContrib')))
+    await assertSucceeds(deleteDoc(task(as('admin'), 'byOwner')))
+  })
+})
+
 describe('book settings and members', () => {
   it('needs manageBook for settings, but anyone may rename themselves', async () => {
     await assertFails(updateDoc(book(as('member')), { monthlyBudget: 500 }))

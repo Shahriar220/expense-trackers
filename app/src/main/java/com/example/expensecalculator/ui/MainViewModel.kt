@@ -20,6 +20,8 @@ import com.example.expensecalculator.data.RecurringRule
 import com.example.expensecalculator.data.ThemeMode
 import com.example.expensecalculator.data.Transaction
 import com.example.expensecalculator.data.TxType
+import com.example.expensecalculator.data.TaskStatus
+import com.example.expensecalculator.data.WorkTask
 import com.example.expensecalculator.data.displayNameOrEmail
 import com.example.expensecalculator.notifications.BudgetAlerts
 import com.example.expensecalculator.notifications.WorkScheduler
@@ -117,6 +119,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val rules: StateFlow<List<RecurringRule>> = currentBook.map { it?.id }.distinctUntilChanged()
         .flatMapLatest { id -> if (id == null) flowOf(emptyList()) else c.transactions.observeRules(id) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** The current book's tasks; null while loading. */
+    val tasks: StateFlow<List<WorkTask>?> = currentBook.map { it?.id }.distinctUntilChanged()
+        .flatMapLatest { id ->
+            if (id == null) flowOf(null) else c.tasks.observe(id).map<List<WorkTask>, List<WorkTask>?> { it }
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
     init {
         // Post due recurring transactions whenever the active book changes.
@@ -442,6 +450,51 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (!allowed(Permission.MANAGE_BOOK, "change recurring transactions")) return
         c.transactions.deleteRule(b.id, rule.id)
         send("Recurring transaction removed")
+    }
+
+    // ---- Tasks ----
+
+    private fun cantTasks(b: Book, what: String) =
+        send("Your role (${b.accessOf(user.value?.uid).role.label}) can't $what. Ask an admin.")
+
+    fun saveTask(task: WorkTask) {
+        val u = user.value ?: return
+        val b = currentBook.value ?: return
+        if (!b.canWriteTasks(u.uid)) return cantTasks(b, "change tasks")
+        val existing = tasks.value?.firstOrNull { it.id == task.id }
+        // Keep completedAt in step with the status, whichever way it changed.
+        val completedAt = when {
+            task.status != TaskStatus.DONE -> null
+            existing?.status == TaskStatus.DONE -> existing.completedAt ?: LocalDate.now()
+            else -> LocalDate.now()
+        }
+        val toSave = task.copy(
+            title = task.title.trim(), notes = task.notes.trim(), completedAt = completedAt,
+            createdBy = existing?.createdBy ?: u.uid,
+            createdByName = existing?.createdByName ?: u.displayNameOrEmail,
+        )
+        c.tasks.save(b.id, toSave, u.uid)
+        send(if (existing == null) "Task added" else "Task updated")
+    }
+
+    /** Ticks a task off, reopens it or moves it to "in progress". */
+    fun setTaskStatus(task: WorkTask, status: TaskStatus) {
+        val u = user.value ?: return
+        val b = currentBook.value ?: return
+        if (!b.canSetTaskStatus(u.uid, task)) return cantTasks(b, "change this task")
+        if (task.status == status) return
+        val completedAt = if (status == TaskStatus.DONE) LocalDate.now() else null
+        c.tasks.setStatus(b.id, task, status, completedAt, u.uid)
+        if (status == TaskStatus.DONE) send("Done: ${task.title}", "Undo") {
+            c.tasks.setStatus(b.id, task, task.status, task.completedAt, u.uid)
+        }
+    }
+
+    fun deleteTask(task: WorkTask) {
+        val b = currentBook.value ?: return
+        if (!b.canDeleteTask(user.value?.uid, task)) return cantTasks(b, "delete this task")
+        c.tasks.delete(b.id, task.id)
+        send("Deleted “${task.title}”", "Undo") { c.tasks.restore(b.id, task) }
     }
 
     // ---- Settings ----

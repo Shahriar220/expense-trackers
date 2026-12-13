@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowUpRight, ChevronDown, Scale, UserPlus } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, ListChecks, Scale, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { budgetStatus, byCategory, dailyExpenses, summary } from '../../core/analytics'
@@ -6,6 +6,7 @@ import { currentMonth, dayOfMonth, friendlyLabel, todayIso } from '../../core/da
 import { formatMoney } from '../../core/format'
 import { canAddAnything, type Book, type Transaction } from '../../core/models'
 import { useApp, useBook } from '../../state/app'
+import { counts as taskCounts, localFirstDay } from '../../core/tasks'
 import { Avatar, CategoryIcon, Empty, MonthSwitcher, Progress, SectionTitle, TxRow } from '../components/ui'
 import { BookEditor, BookSwitcher, InviteCard, JoinBookSheet } from '../sheets/BookSheets'
 
@@ -69,6 +70,8 @@ export function Home() {
           <span className={`amt ${me && me.net > 0 ? 'income' : me && me.net < 0 ? 'expense' : ''}`}>{me ? formatMoney(me.net, b.currency) : ''}</span>
         </button>
       )}
+
+      <TasksCard />
 
       {b.memberIds.length === 1 && (
         <button className="card row" onClick={() => nav('/share')} style={{ padding: 16 }}>
@@ -163,5 +166,26 @@ function DailyChart({ b, txs, month }: { b: Book; txs: Transaction[]; month: str
       </div>
       <div className="hstack spread muted" style={{ fontSize: 11 }}><span>1</span><span>{Math.ceil(days.length / 2)}</span><span>{days.length}</span></div>
     </div>
+  )
+}
+
+/** One line about the book's tasks, opening the Tasks screen. */
+function TasksCard() {
+  const { tasks } = useApp()
+  const nav = useNavigate()
+  const list = tasks ?? []
+  const c = taskCounts(list, todayIso(), localFirstDay())
+  const sub = list.length === 0 ? 'Plan to-dos with everyone in this book'
+    : c.open === 0 ? 'All done'
+    : [`${c.open} open`, c.dueToday ? `${c.dueToday} due today` : ''].filter(Boolean).join(' · ')
+  return (
+    <button className="card row" onClick={() => nav('/tasks')} style={{ padding: 16 }}>
+      <span className="cat-icon" style={{ background: 'color-mix(in srgb, var(--primary) 14%, transparent)', color: 'var(--primary)' }}><ListChecks size={20} /></span>
+      <span className="grow">
+        <span className="title" style={{ display: 'block' }}>Tasks</span>
+        <span className="sub" style={{ display: 'block' }}>{sub}</span>
+      </span>
+      {c.overdue > 0 && <span className="amt expense">{c.overdue} overdue</span>}
+    </button>
   )
 }

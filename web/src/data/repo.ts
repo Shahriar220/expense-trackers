@@ -13,6 +13,7 @@ import {
 } from '../core/models'
 import { DEFAULT_ACCESS, accessToMap, emailKey, type Access } from '../core/roles'
 import { categoryToMap, type Category } from '../core/categories'
+import { parseTask, type TaskStatus, type WorkTask } from '../core/tasks'
 import { fbDb } from './firebase'
 
 const db = fbDb
@@ -20,6 +21,7 @@ const books = () => collection(db(), 'books')
 const codes = () => collection(db(), 'inviteCodes')
 const txs = (bookId: string) => collection(db(), 'books', bookId, 'transactions')
 const rules = (bookId: string) => collection(db(), 'books', bookId, 'recurring')
+const tasks = (bookId: string) => collection(db(), 'books', bookId, 'tasks')
 
 export const toTimestamp = (iso: string) => Timestamp.fromDate(dateOf(iso))
 
@@ -161,10 +163,10 @@ export async function renameEverywhere(u: User, name: string, bookIds: string[])
   await Promise.all(bookIds.map((id) => updateDoc(doc(books(), id), new FieldPath('members', u.uid, 'name'), name)))
 }
 
-/** Owner only: deletes the book, its transactions, recurring rules and invite code. */
+/** Owner only: deletes the book, its transactions, recurring rules, tasks and invite code. */
 export async function deleteBook(book: Book) {
   const ref = doc(books(), book.id)
-  for (const sub of ['transactions', 'recurring']) {
+  for (const sub of ['transactions', 'recurring', 'tasks']) {
     for (;;) {
       const page = await getDocs(query(collection(ref, sub), limit(400)))
       if (page.empty) break
@@ -224,6 +226,52 @@ export function deleteTx(bookId: string, txId: string) {
 export function restoreTx(bookId: string, t: Transaction) {
   void setDoc(doc(txs(bookId), t.id), {
     ...txMap(t), createdAt: Timestamp.fromMillis(t.createdAtMillis), updatedAt: serverTimestamp(),
+  })
+}
+
+// ------------------------------------------------------------------ Tasks
+
+/** Every task in the book, live. Lists are small, so filtering happens in the browser. */
+export function observeTasks(bookId: string, cb: (t: WorkTask[]) => void): Unsubscribe {
+  return resilient((onError, onOk) => onSnapshot(tasks(bookId), (snap) => {
+    onOk()
+    cb(snap.docs.map((d) => parseTask(d.id, d.data())))
+  }, onError), () => cb([]))
+}
+
+const taskMap = (t: WorkTask) => ({
+  title: t.title, notes: t.notes, status: t.status, priority: t.priority,
+  dueDate: t.dueDate ? toTimestamp(t.dueDate) : null, assignee: t.assignee,
+  createdBy: t.createdBy, createdByName: t.createdByName,
+  completedAt: t.completedAt ? toTimestamp(t.completedAt) : null, minutesSpent: t.minutesSpent,
+})
+
+/** Saves without waiting for the server, so it works offline. Returns the id. */
+export function saveTask(bookId: string, t: WorkTask, editorUid: string): string {
+  const data = { ...taskMap(t), updatedAt: serverTimestamp(), updatedBy: editorUid }
+  if (!t.id) {
+    const ref = doc(tasks(bookId))
+    void setDoc(ref, { ...data, createdAt: serverTimestamp() })
+    return ref.id
+  }
+  void updateDoc(doc(tasks(bookId), t.id), data)
+  return t.id
+}
+
+/** Only the status fields, so an assignee with a view-only role may tick off their own task. */
+export function setTaskStatus(bookId: string, taskId: string, status: TaskStatus, completedAt: string | null, editorUid: string) {
+  void updateDoc(doc(tasks(bookId), taskId), {
+    status, completedAt: completedAt ? toTimestamp(completedAt) : null, updatedAt: serverTimestamp(), updatedBy: editorUid,
+  })
+}
+
+export function deleteTask(bookId: string, taskId: string) {
+  void deleteDoc(doc(tasks(bookId), taskId))
+}
+
+export function restoreTask(bookId: string, t: WorkTask) {
+  void setDoc(doc(tasks(bookId), t.id), {
+    ...taskMap(t), createdAt: Timestamp.fromMillis(t.createdAtMillis), updatedAt: serverTimestamp(),
   })
 }
 

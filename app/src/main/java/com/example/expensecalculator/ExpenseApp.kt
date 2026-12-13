@@ -6,6 +6,7 @@ import com.example.expensecalculator.assistant.AssistantController
 import com.example.expensecalculator.data.AuthRepository
 import com.example.expensecalculator.data.BookRepository
 import com.example.expensecalculator.data.SettingsRepository
+import com.example.expensecalculator.data.TaskRepository
 import com.example.expensecalculator.data.TransactionRepository
 import com.example.expensecalculator.notifications.NotificationHelper
 import com.example.expensecalculator.notifications.WorkScheduler
@@ -38,6 +39,7 @@ class AppContainer(context: Context, scope: CoroutineScope) {
     val auth by lazy { AuthRepository(FirebaseAuth.getInstance(), db) }
     val books by lazy { BookRepository(db) }
     val transactions by lazy { TransactionRepository(db) }
+    val tasks by lazy { TaskRepository(db) }
 
     /** The on-device assistant. Created on first use; the model itself loads only on the assistant screen. */
     val assistant by lazy { AssistantController(context, scope, transactions) }

@@ -172,6 +172,42 @@ service cloud.firestore {
           && (can(bookDoc(bookId).data, 'manageBook')
               || can(bookDoc(bookId).data, 'addExpense') || can(bookDoc(bookId).data, 'addIncome'));
       }
+
+      // Tasks: a shared to-do list. Mirrors Book.canWriteTasks / canSetTaskStatus / canDeleteTask.
+      match /tasks/{taskId} {
+        function writer() {
+          let d = bookDoc(bookId).data;
+          return can(d, 'addExpense') || can(d, 'addIncome') || can(d, 'manageBook');
+        }
+        function validTask() {
+          let d = request.resource.data;
+          return d.title is string && d.title.size() > 0 && d.title.size() <= 200
+            && d.notes is string && d.notes.size() <= 2000
+            && d.status in ['todo', 'doing', 'done']
+            && d.priority in ['low', 'medium', 'high']
+            && (d.dueDate == null || d.dueDate is timestamp)
+            && (d.completedAt == null || d.completedAt is timestamp)
+            && (d.assignee == null || d.assignee is string)
+            // Optional time spent, whole minutes up to 1,000 hours (MAX_TASK_MINUTES).
+            && (d.get('minutesSpent', null) == null
+                || (d.minutesSpent is int && d.minutesSpent > 0 && d.minutesSpent <= 60000))
+            && d.createdBy is string;
+        }
+        function taskChanged() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+        allow read: if isMember(bookId);
+        allow create: if isMember(bookId) && writer() && validTask()
+          // Managers may restore someone else's task when undoing a delete.
+          && (request.resource.data.createdBy == uid() || can(bookDoc(bookId).data, 'manageBook'));
+        // Writers edit anything but the author; the assignee may only move their task along.
+        allow update: if isMember(bookId) && validTask()
+          && !taskChanged().hasAny(['createdBy', 'createdAt'])
+          && (writer()
+              || (resource.data.assignee == uid()
+                  && taskChanged().hasOnly(['status', 'completedAt', 'updatedAt', 'updatedBy'])));
+        allow delete: if isMember(bookId)
+          && (can(bookDoc(bookId).data, 'manageBook') || (resource.data.createdBy == uid() && writer()));
+      }
     }
   }
 }

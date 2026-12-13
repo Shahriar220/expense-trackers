@@ -111,6 +111,18 @@ data class Book(
 
     fun canAddAnything(uid: String?) = canAdd(uid, TxType.EXPENSE) || canAdd(uid, TxType.INCOME)
 
+    // ---- Tasks (firestore.rules: match /tasks) ----
+
+    /** Everyone but view-only members can add tasks and edit any task. */
+    fun canWriteTasks(uid: String?) = canAddAnything(uid) || can(uid, Permission.MANAGE_BOOK)
+
+    /** The assignee may always move their own task along, even with a view-only role. */
+    fun canSetTaskStatus(uid: String?, task: WorkTask) = canWriteTasks(uid) || (uid != null && task.assignee == uid)
+
+    /** Your own tasks, or anyone's with book management. */
+    fun canDeleteTask(uid: String?, task: WorkTask) =
+        can(uid, Permission.MANAGE_BOOK) || (task.createdBy == uid && canWriteTasks(uid))
+
     /** Members first (in join order), then guests. */
     val people: List<Person>
         get() = memberIds.map { Person(it, memberName(it), false) } +

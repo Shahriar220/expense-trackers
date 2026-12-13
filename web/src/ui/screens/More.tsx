@@ -1,5 +1,5 @@
 import {
-  Bell, ChevronRight, Download, LayoutGrid, LogOut, Monitor, Moon, Pencil, Repeat, Scale, Sun, Target, Users,
+  Bell, ChevronRight, Download, LayoutGrid, ListChecks, LogOut, Monitor, Moon, Pencil, Repeat, Scale, Sun, Target, Users,
 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
@@ -49,6 +49,7 @@ export default function More() {
 
       <SectionTitle>{b.emoji} {b.name}</SectionTitle>
       <div className="card tight">
+        <NavRow icon={<ListChecks size={20} />} title="Tasks" sub="Shared to-dos with due dates and owners" onClick={() => nav('/tasks')} />
         <NavRow icon={<Users size={20} />} title="Share & members" sub={`${b.memberIds.length} member(s) · roles and invites`} onClick={() => nav('/share')} />
         {b.splitMode && <NavRow icon={<Scale size={20} />} title="Balances" sub="Who owes whom, settle up" onClick={() => nav('/balances')} />}
         <NavRow icon={<Target size={20} />} title="Budgets" sub="Monthly and per-category limits" onClick={() => nav('/budgets')} />

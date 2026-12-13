@@ -49,6 +49,7 @@ import com.example.expensecalculator.ui.recurring.RecurringScreen
 import com.example.expensecalculator.ui.settings.SettingsScreen
 import com.example.expensecalculator.ui.split.BalancesScreen
 import com.example.expensecalculator.ui.stats.StatsScreen
+import com.example.expensecalculator.ui.tasks.TasksScreen
 import com.example.expensecalculator.ui.transactions.TransactionsScreen
 import kotlinx.coroutines.launch
 
@@ -64,6 +65,7 @@ object Routes {
     const val CATEGORIES = "categories"
     const val BALANCES = "balances"
     const val ASSISTANT = "assistant"
+    const val TASKS = "tasks"
     fun edit(id: String? = null) = if (id == null) "edit" else "edit?id=$id"
 }
 
@@ -135,6 +137,7 @@ fun AppNav(vm: MainViewModel, openAddRequest: Boolean, onOpenAddHandled: () -> U
                             onAdd = { nav.navigate(Routes.edit()) },
                             onBalances = { nav.navigate(Routes.BALANCES) },
                             onAssistant = { nav.navigate(Routes.ASSISTANT) },
+                            onTasks = { nav.navigate(Routes.TASKS) },
                         )
                     }
                 }
@@ -149,6 +152,7 @@ fun AppNav(vm: MainViewModel, openAddRequest: Boolean, onOpenAddHandled: () -> U
                             onRecurring = { nav.navigate(Routes.RECURRING) },
                             onCategories = { nav.navigate(Routes.CATEGORIES) },
                             onAssistant = { nav.navigate(Routes.ASSISTANT) },
+                            onTasks = { nav.navigate(Routes.TASKS) },
                         )
                     }
                 }
@@ -172,6 +176,7 @@ fun AppNav(vm: MainViewModel, openAddRequest: Boolean, onOpenAddHandled: () -> U
                         AssistantScreen(vm, onBack = { nav.popBackStack() }, onReviewDraft = { nav.navigate(Routes.edit()) })
                     }
                 }
+                composable(Routes.TASKS) { Wrap { TasksScreen(vm) { nav.popBackStack() } } }
                 composable(Routes.CATEGORIES) { Wrap { CategoriesScreen(vm) { nav.popBackStack() } } }
             }
         }

@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Savings
@@ -93,6 +94,7 @@ fun SettingsScreen(
     onRecurring: () -> Unit,
     onCategories: () -> Unit,
     onAssistant: () -> Unit = {},
+    onTasks: () -> Unit = {},
 ) {
     val user by vm.user.collectAsStateWithLifecycle()
     val s by vm.settings.collectAsStateWithLifecycle()
@@ -147,6 +149,7 @@ fun SettingsScreen(
                     AppCard(padding = PaddingValues(vertical = 4.dp)) {
                         Column {
                             NavRow(Icons.Filled.AutoAwesome, ASSISTANT_NAME, "Ask about your spending, or add entries in plain words", onAssistant)
+                            NavRow(Icons.Filled.TaskAlt, "Tasks", "Shared to-dos with due dates and owners", onTasks)
                             NavRow(Icons.Filled.Group, "Share & members", "${b.memberIds.size} member(s) · invite code ${b.inviteCode}", onShare)
                             NavRow(Icons.Filled.Savings, "Budgets", "Monthly and per-category limits", onBudgets)
                             NavRow(Icons.Filled.Autorenew, "Recurring", "Rent, bills, salary, subscriptions", onRecurring)

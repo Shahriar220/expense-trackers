@@ -177,7 +177,7 @@ class BookRepository(private val db: FirebaseFirestore) {
     /** Deletes the book, its transactions, recurring rules and invite code (owner only). */
     suspend fun deleteBook(book: Book) {
         val ref = books.document(book.id)
-        for (sub in listOf("transactions", "recurring")) {
+        for (sub in listOf("transactions", "recurring", "tasks")) {
             while (true) {
                 val page = ref.collection(sub).limit(400).get().await()
                 if (page.isEmpty) break

@@ -11,6 +11,7 @@ import {
 } from '../core/models'
 import { ROLES, type Access, type Permission } from '../core/roles'
 import type { Category } from '../core/categories'
+import { canDeleteTask, canSetTaskStatus, canWriteTasks, type TaskStatus, type WorkTask } from '../core/tasks'
 import * as auth from '../data/auth'
 import { fbAuth } from '../data/firebase'
 import { showLocal } from '../data/push'
@@ -42,6 +43,8 @@ function useAppState() {
   const [rangeTxs, setRangeTxs] = useState<Transaction[] | null>(null)
   const [allTxs, setAllTxs] = useState<Transaction[] | null>(null)
   const [rules, setRules] = useState<RecurringRule[]>([])
+  /** The current book's tasks; null while loading. */
+  const [tasks, setTasks] = useState<WorkTask[] | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
 
   // ---- messages
@@ -106,6 +109,12 @@ function useAppState() {
     return repo.observeRules(bookId, setRules)
   }, [bookId])
 
+  useEffect(() => {
+    setTasks(null)
+    if (!bookId) return
+    return repo.observeTasks(bookId, setTasks)
+  }, [bookId])
+
   const monthTxs = useMemo(() => (rangeTxs ?? []).filter((t) => monthOf(t.date) === month), [rangeTxs, month])
   const balances: PersonBalance[] = useMemo(
     () => (book?.splitMode && allTxs ? computeBalances(book, allTxs) : []),
@@ -113,7 +122,7 @@ function useAppState() {
   )
 
   // ---- background work, like the view-model's init block
-  const latest = useLatest({ user, book, books, rangeTxs, allTxs, month, monthTxs })
+  const latest = useLatest({ user, book, books, rangeTxs, allTxs, month, monthTxs, tasks })
 
   // Post due recurring transactions when the book changes.
   useEffect(() => {
@@ -382,6 +391,38 @@ function useAppState() {
         run('Recurring transaction removed', withBook((b) => repo.deleteRule(b.id, r.id)))
       },
 
+      // ---- tasks
+      saveTask(t: WorkTask) {
+        const { book: b, user: u, tasks: list } = cur()
+        if (!b || !u) return
+        if (!canWriteTasks(b, u.uid)) { send(`Your role (${ROLES[bookAccess(b, u.uid).role].label}) can't change tasks. Ask an admin.`); return }
+        const existing = list?.find((x) => x.id === t.id && t.id !== '')
+        // Keep completedAt in step with the status, whichever way it changed.
+        const completedAt = t.status !== 'done' ? null : existing?.status === 'done' ? existing.completedAt ?? todayIso() : todayIso()
+        repo.saveTask(b.id, {
+          ...t, title: t.title.trim(), notes: t.notes.trim(), completedAt,
+          createdBy: existing?.createdBy ?? u.uid, createdByName: existing?.createdByName ?? repo.displayName(u),
+          createdAtMillis: existing?.createdAtMillis ?? Date.now(),
+        }, u.uid)
+        send(existing ? 'Task updated' : 'Task added')
+      },
+      /** Ticks a task off, reopens it or moves it to "in progress". */
+      setTaskStatus(t: WorkTask, status: TaskStatus) {
+        const { book: b, user: u } = cur()
+        if (!b || !u) return
+        if (!canSetTaskStatus(b, u.uid, t)) { send(`Your role (${ROLES[bookAccess(b, u.uid).role].label}) can't change this task. Ask an admin.`); return }
+        if (t.status === status) return
+        repo.setTaskStatus(b.id, t.id, status, status === 'done' ? todayIso() : null, u.uid)
+        if (status === 'done') send(`Done: ${t.title}`, 'Undo', () => repo.setTaskStatus(b.id, t.id, t.status, t.completedAt, u.uid))
+      },
+      deleteTask(t: WorkTask) {
+        const { book: b, user: u } = cur()
+        if (!b) return
+        if (!canDeleteTask(b, u?.uid, t)) { send(`Your role (${ROLES[bookAccess(b, u?.uid).role].label}) can't delete this task. Ask an admin.`); return }
+        repo.deleteTask(b.id, t.id)
+        send(`Deleted “${t.title}”`, 'Undo', () => repo.restoreTask(b.id, t))
+      },
+
       // ---- account
       updateName(name: string) {
         run('Name updated', async () => {
@@ -401,7 +442,7 @@ function useAppState() {
   }, [latest, send])
 
   return {
-    user, uid, books, booksError, invites, book, month, rangeTxs, monthTxs, allTxs, balances, rules,
+    user, uid, books, booksError, invites, book, month, rangeTxs, monthTxs, allTxs, balances, rules, tasks,
     toasts, send, dismissToast, ...actions,
   }
 }

@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.PersonAdd
+import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -95,6 +96,7 @@ fun HomeScreen(
     onAdd: () -> Unit,
     onBalances: () -> Unit = {},
     onAssistant: () -> Unit = {},
+    onTasks: () -> Unit = {},
 ) {
     val books by vm.books.collectAsStateWithLifecycle()
     val book by vm.currentBook.collectAsStateWithLifecycle()
@@ -103,6 +105,7 @@ fun HomeScreen(
     val txs by vm.monthTxs.collectAsStateWithLifecycle()
     val user by vm.user.collectAsStateWithLifecycle()
     val balances by vm.balances.collectAsStateWithLifecycle()
+    val tasks by vm.tasks.collectAsStateWithLifecycle()
 
     var showSwitcher by rememberSaveable { mutableStateOf(false) }
     var showCreate by rememberSaveable { mutableStateOf(false) }
@@ -202,6 +205,11 @@ fun HomeScreen(
                         }
                     }
                 }
+            }
+        }
+        item {
+            Box(Modifier.padding(horizontal = 16.dp, vertical = 6.dp)) {
+                TasksSummaryCard(tasks.orEmpty(), onTasks)
             }
         }
         if (txs.isNotEmpty()) {
@@ -393,6 +401,37 @@ private fun HeroStat(icon: androidx.compose.ui.graphics.vector.ImageVector, labe
         Column {
             Text(label, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall)
             AnimatedMoney(value, currency, MaterialTheme.typography.titleSmall, Color.White)
+        }
+    }
+}
+
+/** One line about the book's tasks, opening the Tasks screen. */
+@Composable
+private fun TasksSummaryCard(tasks: List<com.example.expensecalculator.data.WorkTask>, onClick: () -> Unit) {
+    val today = java.time.LocalDate.now()
+    val c = com.example.expensecalculator.data.TaskQueries.counts(tasks, today, com.example.expensecalculator.ui.tasks.localFirstDay())
+    val cs = MaterialTheme.colorScheme
+    AppCard(onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.TaskAlt, null, tint = cs.primary)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text("Tasks", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    when {
+                        tasks.isEmpty() -> "Plan to-dos with everyone in this book"
+                        c.open == 0 -> "All done"
+                        else -> buildList {
+                            add("${c.open} open")
+                            if (c.dueToday > 0) add("${c.dueToday} due today")
+                        }.joinToString(" · ")
+                    },
+                    style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
+                )
+            }
+            if (c.overdue > 0) Text(
+                "${c.overdue} overdue", style = MaterialTheme.typography.labelMedium, color = cs.error,
+            )
         }
     }
 }
