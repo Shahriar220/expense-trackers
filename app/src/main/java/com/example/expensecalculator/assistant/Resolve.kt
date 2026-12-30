@@ -69,7 +69,8 @@ object Resolve {
         for (ch in text) append(if (ch in '০'..'৯') '0' + (ch - '০') else ch)
     }.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim()
 
-    fun words(text: String): List<String> = normalize(text).split(Regex("[^\\p{L}\\p{N}_]+")).filter { it.isNotBlank() }
+    /** \p{M} keeps Bangla vowel signs attached to their letters. */
+    fun words(text: String): List<String> = normalize(text).split(Regex("[^\\p{L}\\p{M}\\p{N}_]+")).filter { it.isNotBlank() }
 
     /** Finds a category by id, name or keyword, limited to [type]'s categories when given. */
     fun category(book: Book, phrase: String?, type: TxType? = null): Category? {
@@ -201,7 +202,7 @@ object Resolve {
             .replace(Regex("\\b\\d{1,2}(st|nd|rd|th)?\\s+(${MONTHS.keys.joinToString("|")})\\b"), " ")
             .replace(Regex("\\b(${MONTHS.keys.joinToString("|")})\\s+\\d{1,2}(st|nd|rd|th)?\\b"), " ")
             .replace(Regex("\\b\\d+ (days?|months?) ago\\b"), " ")
-        val m = Regex("(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|thousand|lakh|lac|lakhs|m|million)?\\b").find(withoutDates) ?: return null
+        val m = Regex("(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|thousand|lakhs|lakh|lac|m|million)?(?:tk|taka|bdt|টাকা)?(?![\\p{L}\\p{M}\\p{N}_])").find(withoutDates) ?: return null
         val base = m.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
         val mult = when (m.groupValues[2]) {
             "k", "thousand" -> 1_000.0

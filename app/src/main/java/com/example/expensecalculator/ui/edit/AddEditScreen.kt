@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Notes
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -69,6 +70,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.expensecalculator.assistant.QuickEntry
 import com.example.expensecalculator.data.Frequency
 import com.example.expensecalculator.data.PAYMENT_METHODS
 import com.example.expensecalculator.data.RecurringRule
@@ -81,6 +83,7 @@ import com.example.expensecalculator.ui.split.SplitState
 import com.example.expensecalculator.ui.MainViewModel
 import com.example.expensecalculator.ui.components.CategoryBadge
 import com.example.expensecalculator.ui.components.colorValue
+import com.example.expensecalculator.ui.components.rememberSpeechInput
 import com.example.expensecalculator.ui.theme.LocalMoneyColors
 import com.example.expensecalculator.util.currencySymbol
 import com.example.expensecalculator.util.formatMoney
@@ -115,7 +118,7 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
     var type by rememberSaveable {
         mutableStateOf(existing?.type ?: draft?.type ?: if (!canExpense && canIncome) TxType.INCOME else TxType.EXPENSE)
     }
-    var amountText by rememberSaveable { mutableStateOf((existing?.amount ?: draft?.amount)?.let { if (it % 1.0 == 0.0) it.toLong().toString() else it.toString() } ?: "") }
+    var amountText by rememberSaveable { mutableStateOf((existing?.amount ?: draft?.amount)?.let(::amountInput) ?: "") }
     var title by rememberSaveable { mutableStateOf(existing?.title ?: draft?.title ?: "") }
     var categoryId by rememberSaveable { mutableStateOf(existing?.categoryId ?: draft?.categoryId) }
     var note by rememberSaveable { mutableStateOf(existing?.note ?: "") }
@@ -135,6 +138,26 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
     val accent = if (type == TxType.INCOME) money.income else money.expense
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { if (existing == null) runCatching { focus.requestFocus() } }
+
+    // Fills the form from a spoken sentence, with the assistant's rules. The user still taps Save.
+    val speak = rememberSpeechInput("Say it: “lunch 350 taka yesterday”") { text ->
+        val d = QuickEntry.parse(text, b, myUid, LocalDate.now())
+        if (d == null) {
+            title = text
+            error = "Didn't hear an amount. Type it, or say something like “lunch 350”."
+        } else {
+            if (if (d.type == TxType.INCOME) canIncome else canExpense) {
+                type = d.type
+                categoryId = d.categoryId
+            }
+            amountText = amountInput(d.amount)
+            title = d.title
+            payment = d.paymentMethod
+            dateEpochDay = d.date.toEpochDay()
+            paidBy = d.paidBy ?: myUid
+            error = null
+        }
+    }
 
     fun save() {
         val a = amount
@@ -199,6 +222,7 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
             title = { Text(when { existing == null -> "New transaction"; readOnly -> "Transaction"; else -> "Edit transaction" }) },
             navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
             actions = {
+                if (existing == null) IconButton(onClick = speak) { Icon(Icons.Filled.Mic, "Fill in by voice") }
                 if (canDelete) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete") }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
@@ -390,6 +414,8 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
         ) { Text(if (existing == null) "Save" else "Update", style = MaterialTheme.typography.titleMedium) }
     }
 }
+
+private fun amountInput(v: Double) = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
 
 private fun IntrinsicWidthFor(text: String) = (((text.length.coerceAtLeast(1)) * 28) + 8).coerceAtMost(280).dp
 
