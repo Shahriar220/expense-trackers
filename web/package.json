@@ -20,6 +20,7 @@
     "deploy": "npm run build && XDG_CONFIG_HOME=\"$HOME/.firebase-cli\" firebase deploy --only hosting --project expense-tracker-1f8fc"
   },
   "dependencies": {
+    "@litert-lm/core": "~0.21.0",
     "firebase": "^13.5.0",
     "lucide-react": "^1.90.0",
     "react": "^19.3.1",
