@@ -61,6 +61,7 @@ import com.example.expensecalculator.data.Book
 import com.example.expensecalculator.ui.MainViewModel
 import com.example.expensecalculator.ui.books.BookEditorDialog
 import com.example.expensecalculator.ui.books.BookSwitcherSheet
+import com.example.expensecalculator.ui.books.ConfirmEmailCard
 import com.example.expensecalculator.ui.books.InviteBanner
 import com.example.expensecalculator.ui.books.JoinBookDialog
 import com.example.expensecalculator.ui.components.AnimatedMoney
@@ -102,6 +103,7 @@ fun HomeScreen(
     val books by vm.books.collectAsStateWithLifecycle()
     val book by vm.currentBook.collectAsStateWithLifecycle()
     val invites by vm.invites.collectAsStateWithLifecycle()
+    val emailConfirmed by vm.emailConfirmed.collectAsStateWithLifecycle()
     val month by vm.month.collectAsStateWithLifecycle()
     val txs by vm.monthTxs.collectAsStateWithLifecycle()
     val user by vm.user.collectAsStateWithLifecycle()
@@ -112,9 +114,11 @@ fun HomeScreen(
     var showCreate by rememberSaveable { mutableStateOf(false) }
     var showJoin by rememberSaveable { mutableStateOf(false) }
 
+    val unconfirmedEmail = user?.email?.takeIf { emailConfirmed == false && it.isNotBlank() }
     if (showSwitcher) BookSwitcherSheet(
         books.orEmpty(), book?.id, vm::selectBook, { showCreate = true }, { showJoin = true }, { showSwitcher = false },
         myUid = user?.uid, invites = invites, onAcceptInvite = vm::acceptInvite,
+        unconfirmedEmail = unconfirmedEmail, onSendConfirmation = vm::sendConfirmation, onCheckConfirmation = vm::checkConfirmation,
     )
     if (showCreate) BookEditorDialog(tr("New book"), showType = true, showInvites = true, onConfirm = vm::createBook, onDismiss = { showCreate = false })
     if (showJoin) JoinBookDialog(onJoin = { vm.joinWithCode(it) }, onDismiss = { showJoin = false })
@@ -130,6 +134,7 @@ fun HomeScreen(
                 InviteBanner(inv, { vm.acceptInvite(inv) }, { vm.declineInvite(inv) })
                 Spacer(Modifier.height(12.dp))
             }
+            unconfirmedEmail?.let { ConfirmEmailCard(it, vm::sendConfirmation, vm::checkConfirmation) }
             if (books == null) {
                 LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 24.dp))
             } else {

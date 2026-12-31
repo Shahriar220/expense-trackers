@@ -992,5 +992,12 @@
  "{0} transactions · net {1}": {
   "one": "{0}টি লেনদেন · নিট {1}",
   "other": "{0}টি লেনদেন · নিট {1}"
- }
+ },
+ "Expecting an email invite?": "ইমেইলে আমন্ত্রণ আসার কথা?",
+ "Confirm that {0} is yours to see invites sent to it. Invite codes work without this.": "{0} ঠিকানাটি আপনার, তা নিশ্চিত করলে সেখানে পাঠানো আমন্ত্রণ দেখা যাবে। আমন্ত্রণ কোডের জন্য এটা লাগে না।",
+ "I've confirmed it": "নিশ্চিত করেছি",
+ "Send link": "লিংক পাঠান",
+ "Email sent to {0}. Open the link in it, then come back here.": "{0} ঠিকানায় ইমেইল পাঠানো হয়েছে। সেখানকার লিংকটি খুলুন, তারপর এখানে ফিরে আসুন।",
+ "Email confirmed": "ইমেইল নিশ্চিত হয়েছে",
+ "Not confirmed yet. Open the link in the email first.": "এখনও নিশ্চিত হয়নি। আগে ইমেইলের লিংকটি খুলুন।"
 }

@@ -1,6 +1,6 @@
 import {
-  GoogleAuthProvider, createUserWithEmailAndPassword, sendPasswordResetEmail, signInWithEmailAndPassword,
-  signInWithPopup, signOut as fbSignOut, updateProfile,
+  GoogleAuthProvider, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail, signInWithEmailAndPassword,
+  signInWithPopup, signOut as fbSignOut, updateProfile, type User,
 } from 'firebase/auth'
 import { fbAuth } from './firebase'
 import { saveUserDoc } from './repo'
@@ -16,6 +16,22 @@ export async function signUpWithEmail(name: string, email: string, password: str
   const { user } = await createUserWithEmailAndPassword(fbAuth(), email.trim(), password)
   await updateProfile(user, { displayName: name.trim() })
   await saveUserDoc(user, name.trim())
+  await sendConfirmation(user).catch(() => undefined) // they can send it again from the app
+}
+
+/** Emails a link that proves the address is theirs. Email invites need it (see firestore.rules). */
+export const sendConfirmation = (user: User) => {
+  fbAuth().languageCode = language()
+  return sendEmailVerification(user)
+}
+
+/** Whether the address is confirmed, with a sign-in token that says so, which the rules read. */
+export async function emailConfirmed(user: User): Promise<boolean> {
+  if (!user.emailVerified) await user.reload().catch(() => undefined)
+  if (!user.emailVerified) return false
+  const claims = (await user.getIdTokenResult().catch(() => null))?.claims
+  if (claims && claims.email_verified !== true) await user.getIdToken(true).catch(() => undefined)
+  return true
 }
 
 export async function signInWithGoogle() {

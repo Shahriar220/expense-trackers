@@ -992,5 +992,12 @@
  "{0} transactions · net {1}": {
   "one": "{0} लेन-देन · कुल अंतर {1}",
   "other": "{0} लेन-देन · कुल अंतर {1}"
- }
+ },
+ "Expecting an email invite?": "ईमेल से आमंत्रण आने वाला है?",
+ "Confirm that {0} is yours to see invites sent to it. Invite codes work without this.": "पुष्टि करें कि {0} आपका है, तब उस पर भेजे गए आमंत्रण दिखेंगे। आमंत्रण कोड के लिए यह ज़रूरी नहीं।",
+ "I've confirmed it": "पुष्टि कर दी",
+ "Send link": "लिंक भेजें",
+ "Email sent to {0}. Open the link in it, then come back here.": "{0} पर ईमेल भेजा गया। उसमें दिया लिंक खोलें, फिर यहाँ लौटें।",
+ "Email confirmed": "ईमेल की पुष्टि हो गई",
+ "Not confirmed yet. Open the link in the email first.": "अभी पुष्टि नहीं हुई। पहले ईमेल में दिया लिंक खोलें।"
 }

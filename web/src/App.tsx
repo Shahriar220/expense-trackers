@@ -8,7 +8,7 @@ import { Shell } from './ui/Shell'
 import { Theme } from './ui/Theme'
 import { Login } from './ui/screens/Login'
 import { Home } from './ui/screens/Home'
-import { BookEditor, InviteCard, JoinBookSheet } from './ui/sheets/BookSheets'
+import { BookEditor, ConfirmEmailCard, InviteCard, JoinBookSheet } from './ui/sheets/BookSheets'
 import { AppLogo, Empty } from './ui/components/ui'
 import { rich } from './ui/components/rich'
 import { t } from './core/i18n'
@@ -98,6 +98,7 @@ function Welcome() {
         <h2 style={{ fontSize: 22, fontWeight: 800 }}>{t('Start your first book')}</h2>
         <p className="muted">{t('A book holds shared expenses: one for the household, another for a trip. Invite your family and everyone sees the same numbers.')}</p>
         {invites.map((b) => <InviteCard key={b.id} b={b} onAccept={() => acceptInvite(b)} onDecline={() => declineInvite(b)} />)}
+        <ConfirmEmailCard />
         <button className="btn block" onClick={() => setSheet('create')}>{t('Create a book')}</button>
         <button className="btn outline block" onClick={() => setSheet('join')}>{t('Join with invite code')}</button>
         <button className="btn text" onClick={signOut}>{t('Sign out')}</button>

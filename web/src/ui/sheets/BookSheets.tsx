@@ -151,6 +151,7 @@ export function BookSwitcher({ onClose, onCreate, onJoin }: { onClose: () => voi
   return (
     <Sheet title={t('Your books')} onClose={onClose}>
       {invites.map((b) => <InviteCard key={b.id} b={b} onAccept={() => { acceptInvite(b); onClose() }} onDecline={() => declineInvite(b)} />)}
+      <ConfirmEmailCard />
       <div className="list">
         {(books ?? []).map((b) => (
           <button key={b.id} className="row" onClick={() => { selectBook(b.id); onClose() }} aria-current={b.id === book?.id}>
@@ -170,6 +171,22 @@ export function BookSwitcher({ onClose, onCreate, onJoin }: { onClose: () => voi
         <button className="btn tonal grow" onClick={() => { onClose(); onJoin() }}><UserPlus size={18} />{t('Join')}</button>
       </div>
     </Sheet>
+  )
+}
+
+/** Shown until the account's email address is confirmed: email invites stay hidden until then. */
+export function ConfirmEmailCard() {
+  const { user, emailOk, sendConfirmation, checkConfirmation } = useApp()
+  if (emailOk !== false || !user?.email) return null
+  return (
+    <div className="card flat stack" style={{ background: 'var(--surface-2)', gap: 8, textAlign: 'start' }}>
+      <b>{t('Expecting an email invite?')}</b>
+      <span className="hint">{t('Confirm that {0} is yours to see invites sent to it. Invite codes work without this.', user.email)}</span>
+      <div className="hstack wrap" style={{ justifyContent: 'flex-end' }}>
+        <button className="btn text" onClick={checkConfirmation}>{t("I've confirmed it")}</button>
+        <button className="btn sm" onClick={sendConfirmation}>{t('Send link')}</button>
+      </div>
+    </div>
   )
 }
 

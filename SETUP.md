@@ -33,7 +33,8 @@ a setup screen.
 1. Sign in, create a book (e.g. “🏠 Home”, currency BDT).
 2. Home → tap the person icon (or More → Share & members).
 3. Either tap **Share** to send the 6-character invite code over WhatsApp/Messenger/Gmail, or type her
-   email under **Invite by email** — she'll see the invite as soon as she signs in with that address.
+   email under **Invite by email** — she'll see the invite once she signs in with that address. If she signed up with a password,
+   she first confirms the address with the link the app emails her. The code needs no confirmation.
 4. She installs the app, signs in, and taps **Join**. From then on you both see and edit the same book.
 
 ## 3. Notifications

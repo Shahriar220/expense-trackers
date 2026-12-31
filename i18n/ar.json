@@ -1068,5 +1068,12 @@
   "few": "{0} معاملات · الصافي {1}",
   "many": "{0} معاملة · الصافي {1}",
   "other": "{0} معاملة · الصافي {1}"
- }
+ },
+ "Expecting an email invite?": "هل تنتظر دعوة بالبريد الإلكتروني؟",
+ "Confirm that {0} is yours to see invites sent to it. Invite codes work without this.": "أكّد أن {0} بريدك لترى الدعوات المرسلة إليه. رموز الدعوة تعمل دون ذلك.",
+ "I've confirmed it": "أكّدته",
+ "Send link": "إرسال الرابط",
+ "Email sent to {0}. Open the link in it, then come back here.": "أُرسلت رسالة إلى {0}. افتح الرابط الموجود فيها ثم عُد إلى هنا.",
+ "Email confirmed": "تم تأكيد البريد الإلكتروني",
+ "Not confirmed yet. Open the link in the email first.": "لم يتم التأكيد بعد. افتح الرابط الموجود في الرسالة أولًا."
 }

@@ -24,7 +24,8 @@ beforeAll(async () => {
 })
 afterAll(() => env.cleanup())
 
-const as = (uid: string, email = `${uid}@x.com`): Firestore => env.authenticatedContext(uid, { email }).firestore() as unknown as Firestore
+const as = (uid: string, email = `${uid}@x.com`, confirmed = true): Firestore =>
+  env.authenticatedContext(uid, { email, email_verified: confirmed }).firestore() as unknown as Firestore
 const book = (db: Firestore) => doc(db, 'books', 'b1')
 const tx = (db: Firestore, id = 't1') => doc(db, 'books', 'b1', 'transactions', id)
 const txData = (by: string, type = 'expense', amount = 100) => ({
@@ -184,6 +185,21 @@ describe('joining', () => {
   it('accepts an email invite only with the role offered', async () => {
     await assertFails(join('new', 'new@x.com', ADMIN, { invitedEmails: arrayRemove('new@x.com') }))
     await assertSucceeds(join('new', 'new@x.com', VIEWER, { invitedEmails: arrayRemove('new@x.com') }))
+  })
+
+  it('ignores an email invite until the address is confirmed', async () => {
+    const invite = { memberIds: arrayUnion('new'), 'members.new': { name: 'new' }, 'roles.new': VIEWER, invitedEmails: arrayRemove('new@x.com') }
+    await assertFails(getDoc(book(as('new', 'new@x.com', false))))
+    await assertFails(updateDoc(book(as('new', 'new@x.com', false)), invite))
+    await assertFails(updateDoc(book(as('new', 'new@x.com', false)), { invitedEmails: arrayRemove('new@x.com') }))
+    await assertSucceeds(getDoc(book(as('new', 'new@x.com'))))
+  })
+
+  it('still lets an unconfirmed address join with the code, and members keep access', async () => {
+    const byCode = { memberIds: arrayUnion('new'), 'members.new': { name: 'new' }, 'roles.new': CONTRIB, lastJoin: { uid: 'new', code: 'CODE12' } }
+    await assertSucceeds(updateDoc(book(as('new', 'new@x.com', false)), byCode))
+    await assertSucceeds(getDoc(tx(as('member', 'member@x.com', false), 'byOwner')))
+    await assertSucceeds(setDoc(tx(as('member', 'member@x.com', false), 'n9'), txData('member')))
   })
 
   it('joins with the code only with the code’s role', async () => {
