@@ -111,3 +111,11 @@ Rules:
 export const toolResultMessage = (tool: string, result: ToolResult) =>
   `Result of ${tool}: ${JSON.stringify(result.data)}\n` +
   'Now answer the user\'s question with {"reply": "..."}. Use only the facts in this result; copy amounts exactly as written.'
+
+/**
+ * An entry the rules recognised but couldn't categorise, mostly because it isn't in English. Said plainly,
+ * because on its own the model asks the user whether to add it.
+ */
+export const entryMessage = (q: string) =>
+  `${q}\n(This is a new entry. Call draftEntry now, without asking anything. Pick the closest category from the list, ` +
+  'and "Other" only if none fits. Keep the title in the user\'s language, and write everything else in English. Include date, paymentMethod and paidBy only if the message states them; most messages don\'t.)'
