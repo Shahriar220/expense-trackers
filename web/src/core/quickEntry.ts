@@ -89,7 +89,7 @@ export function paymentMethod(phrase: string | null | undefined): string | null 
   const p = normalize(phrase)
   const exact = PAYMENT_METHODS.find((m) => m.toLowerCase() === p)
   if (exact) return exact
-  if (/bkash|nagad|rocket|upay|mobile banking|mobile money|mfs/.test(p)) return 'Mobile banking'
+  if (/bkash|বিকাশ|nagad|rocket|রকেট|upay|mobile banking|mobile money|mfs/.test(p)) return 'Mobile banking'
   if (/\b(card|visa|mastercard|amex|debit|credit)\b/.test(p)) return 'Card'
   if (/\b(bank|transfer|cheque|check|npsb|beftn)\b/.test(p)) return 'Bank'
   return /\bcash\b/.test(p) ? 'Cash' : null
@@ -153,7 +153,7 @@ export function date(phrase: string | null | undefined, today: string): string |
   const iso = /\b(\d{4})-(\d{1,2})-(\d{1,2})\b/.exec(p)
   if (iso) return makeDate(Number(iso[1]), Number(iso[2]), Number(iso[3]))
   if (p.includes('day before yesterday')) return addDays(today, -2)
-  if (/\byesterday\b/.test(p)) return addDays(today, -1)
+  if (/\byesterday\b|গতকাল|গতকল্য/.test(p)) return addDays(today, -1)
   if (/\b(today|tonight|this morning|now)\b/.test(p)) return today
   const ago = /(\d+) days? ago/.exec(p)
   if (ago) return addDays(today, -Number(ago[1]))

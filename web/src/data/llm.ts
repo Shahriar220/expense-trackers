@@ -6,12 +6,19 @@ import type { LlmEngine, Turn } from '../core/assistant'
 
 export const MODEL_LABEL = 'Gemma 4 E2B'
 export const MODEL_SIZE_LABEL = '2.3 GB'
-// Pinned to a commit, so an update to the repo never triggers a new download by surprise.
-const MODEL_URL = 'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/2e12bfd869b2962984f97a1f2a26807316d534cc/gemma-4-E2B-it-gpu.litertlm'
+// Pinned to a commit, so an update to the repo never triggers a new download by surprise. The runtime
+// checks the size and SHA-256, and keeps the file under its SHA-256.
+const MODEL = {
+  url: 'https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/2e12bfd869b2962984f97a1f2a26807316d534cc/gemma-4-E2B-it-gpu.litertlm',
+  size: 2_340_870_772,
+  sha256: 'd3cfec6ae2e027a994e51366d44dbf522ec7531a4a35fbbfcd3e9cc9b927afc1',
+}
 
 /** Prompt + history + reply. The system prompt is about 1,500 tokens. */
 const MAX_TOKENS = 4096
 const MAX_OUTPUT = 256
+/** A graphics card slower than this is no use for a chat; the built-in rules answer instead. */
+const MAX_WAIT_MS = 90_000
 
 // Loaded on demand: most visits never open the assistant.
 const core = () => import('@litert-lm/core')
@@ -29,7 +36,7 @@ export async function whyUnsupported(): Promise<string | null> {
 
 export async function isDownloaded(): Promise<boolean> {
   const { getDefaultModelCache } = await cacheLib()
-  return (await getDefaultModelCache()?.list())?.some((m) => m.key === MODEL_URL) ?? false
+  return (await getDefaultModelCache()?.list())?.some((m) => m.key === MODEL.sha256) ?? false
 }
 
 /** Downloads the model and keeps it in the browser's storage. */
@@ -37,14 +44,14 @@ export async function download(onProgress: (ratio: number) => void, signal: Abor
   const { quota = Infinity, usage = 0 } = (await navigator.storage?.estimate?.()) ?? {}
   if (quota - usage < 2.6e9) throw new Error(`There isn't enough free space for the model (${MODEL_SIZE_LABEL}).`)
   const { prefetchModel } = await cacheLib()
-  await prefetchModel(MODEL_URL, {
-    signal, onProgress: ({ loadedBytes, totalBytes }) => onProgress(loadedBytes / (totalBytes ?? 2.34e9)),
+  await prefetchModel(MODEL, {
+    signal, onProgress: ({ loadedBytes }) => onProgress(loadedBytes / MODEL.size),
   })
 }
 
 export async function remove() {
   const { getDefaultModelCache } = await cacheLib()
-  await getDefaultModelCache()?.delete(MODEL_URL)
+  await getDefaultModelCache()?.delete(MODEL)
 }
 
 export interface LoadedModel extends LlmEngine { close(): Promise<void> }
@@ -52,7 +59,7 @@ export interface LoadedModel extends LlmEngine { close(): Promise<void> }
 /** Loads the downloaded model into graphics memory. Takes several seconds. */
 export async function load(): Promise<LoadedModel> {
   const { Engine } = await core()
-  return new BrowserModel(await Engine.create({ model: MODEL_URL, maxNumTokens: MAX_TOKENS }))
+  return new BrowserModel(await Engine.create({ model: MODEL, maxNumTokens: MAX_TOKENS }))
 }
 
 class BrowserModel implements LoadedModel {
@@ -67,11 +74,13 @@ class BrowserModel implements LoadedModel {
       sessionConfig: { samplerParams: { k: 1, p: 1, temperature: 0, seed: 1 }, maxOutputTokens: MAX_OUTPUT },
       thinkingConfig: { enableThinking: false, thinkingTokenBudget: 0 },
     })
+    const timer = setTimeout(() => chat.cancel(), MAX_WAIT_MS)
     try {
       const { content } = await chat.sendMessage(turns[turns.length - 1].text)
       const text = typeof content === 'string' ? content : (content ?? []).map((c) => (c.type === 'text' ? c.text : '')).join('')
       return text.trim()
     } finally {
+      clearTimeout(timer)
       await chat.close()
     }
   }
