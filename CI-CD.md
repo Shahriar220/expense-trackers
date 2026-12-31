@@ -4,7 +4,7 @@ Three GitHub Actions workflows run when the files they cover change:
 
 | Workflow | On every pull request and push | On push to `main` |
 |---|---|---|
-| **Android** (`app/`) | Unit tests, lint, debug APK (downloadable from the run) | Signed release APK → testers via Firebase App Distribution |
+| **Android** (`app/`) | Unit tests, lint, debug APK (downloadable from the run) | Signed release APK → the website's download link (and testers, if turned on in step 4) |
 | **Web** (`web/`) | Lint, type-check, unit tests, production build; a 7-day **preview link** is posted on the pull request | Deploy to Firebase Hosting: https://expense-tracker-1f8fc.web.app |
 | **Firestore rules** (`firestore.rules`) | 15 security-rule tests against the Firestore emulator | Publish the rules to Firebase |
 
@@ -67,11 +67,14 @@ The second command copies the keystore as text. Add these secrets:
 
 Never commit `release.jks`.
 
-### 4. Testers
+### 4. Testers (off for now)
 
-Firebase console → **App Distribution** → Get started → Testers & Groups. Create a group with the ID `family` and add your emails. Testers install the **Firebase App Tester** app once; after that, each push to `main` shows up there as an update.
+The website's download link always has the newest build. To also send builds to testers through Firebase:
 
-To use other groups, set a repository variable `APP_DISTRIBUTION_GROUPS`, for example `family,friends`.
+1. Firebase console → **App Distribution** → Get started → Testers & Groups. Create a group with the ID `family` and add your emails.
+2. GitHub → Settings → Secrets and variables → Actions → **Variables**: add `APP_DISTRIBUTION_GROUPS` with the value `family` (or several groups: `family,friends`).
+
+Testers install the **Firebase App Tester** app once; after that, each push to `main` shows up there as an update. Remove the variable to turn this off again.
 
 **Note:** builds from the pipeline are signed with the new release key, not the debug key Android Studio uses. The first time, uninstall the Android Studio build before installing from App Tester. Data is safe: it lives in Firestore.
 
