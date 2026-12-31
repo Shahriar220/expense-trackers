@@ -41,6 +41,8 @@ import com.example.expensecalculator.data.TaskFilter
 import com.example.expensecalculator.ui.components.AppSheet
 import com.example.expensecalculator.ui.components.Avatar
 import com.example.expensecalculator.ui.components.SheetLabel
+import com.example.expensecalculator.util.tr
+import com.example.expensecalculator.util.trn
 
 /** A filter that is on, shown under the search box; tapping it turns it off. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,7 +50,7 @@ import com.example.expensecalculator.ui.components.SheetLabel
 internal fun ActiveChip(label: String, onRemove: () -> Unit) {
     InputChip(
         selected = true, onClick = onRemove, label = { Text(label) },
-        trailingIcon = { Icon(Icons.Filled.Close, "Remove $label", Modifier.size(InputChipDefaults.IconSize)) },
+        trailingIcon = { Icon(Icons.Filled.Close, tr("Remove {0}", label), Modifier.size(InputChipDefaults.IconSize)) },
     )
 }
 
@@ -88,26 +90,26 @@ fun TaskFilterSheet(
                         pickRange = false
                     },
                     enabled = state.selectedStartDateMillis != null,
-                ) { Text("OK") }
+                ) { Text(tr("OK")) }
             },
-            dismissButton = { TextButton(onClick = { pickRange = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pickRange = false }) { Text(tr("Cancel")) } },
         ) {
             DateRangePicker(
                 state, Modifier.weight(1f),
-                title = { Text("Due between", Modifier.padding(start = 24.dp, top = 16.dp)) },
+                title = { Text(tr("Due between"), Modifier.padding(start = 24.dp, top = 16.dp)) },
             )
         }
     }
 
-    AppSheet(title = "Filter tasks", onDismiss = onDismiss) { close ->
-        SheetLabel("Status")
+    AppSheet(title = tr("Filter tasks"), onDismiss = onDismiss) { close ->
+        SheetLabel(tr("Status"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             StatusFilter.entries.forEach { s ->
                 FilterChip(draft.status == s, { draft = draft.copy(status = s) }, { Text(s.label) })
             }
         }
 
-        SheetLabel("Due date")
+        SheetLabel(tr("Due date"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             DueFilter.entries.filter { it != DueFilter.RANGE }.forEach { d ->
                 FilterChip(draft.due == d, { draft = draft.copy(due = d, from = null, to = null) }, { Text(d.label) })
@@ -115,16 +117,16 @@ fun TaskFilterSheet(
             val ranged = draft.due == DueFilter.RANGE
             FilterChip(
                 ranged, { pickRange = true },
-                { Text(if (ranged) rangeLabel(draft.from, draft.to) else "Pick dates…") },
+                { Text(if (ranged) rangeLabel(draft.from, draft.to) else tr("Pick dates…")) },
                 leadingIcon = { Icon(Icons.Filled.CalendarMonth, null, Modifier.size(FilterChipDefaults.IconSize)) },
             )
         }
 
         if (book.memberIds.size > 1) {
-            SheetLabel("Assigned to")
+            SheetLabel(tr("Assigned to"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(draft.assignee == null, { draft = draft.copy(assignee = null) }, { Text("Anyone") })
-                myUid?.let { FilterChip(draft.assignee == it, { draft = draft.copy(assignee = it) }, { Text("Me") }) }
+                FilterChip(draft.assignee == null, { draft = draft.copy(assignee = null) }, { Text(tr("Anyone")) })
+                myUid?.let { FilterChip(draft.assignee == it, { draft = draft.copy(assignee = it) }, { Text(tr("Me")) }) }
                 book.memberIds.filter { it != myUid }.forEach { uid ->
                     FilterChip(
                         draft.assignee == uid, { draft = draft.copy(assignee = uid) },
@@ -134,17 +136,17 @@ fun TaskFilterSheet(
                 }
                 FilterChip(
                     draft.assignee == ASSIGNEE_UNASSIGNED, { draft = draft.copy(assignee = ASSIGNEE_UNASSIGNED) },
-                    { Text("Unassigned") },
+                    { Text(tr("Unassigned")) },
                 )
             }
         }
 
         Spacer(Modifier.height(24.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            OutlinedButton(onClick = { draft = TaskFilter(query = draft.query) }) { Text("Reset") }
+            OutlinedButton(onClick = { draft = TaskFilter(query = draft.query) }) { Text(tr("Reset")) }
             val n = countFor(draft)
             Button(onClick = { onApply(draft); close() }, modifier = Modifier.weight(1f)) {
-                Text(if (n == 1) "Show 1 task" else "Show $n tasks")
+                Text(trn("Show {0} task", "Show {0} tasks", n))
             }
         }
     }

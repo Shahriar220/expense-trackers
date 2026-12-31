@@ -59,6 +59,8 @@ import com.example.expensecalculator.ui.theme.LocalHeroGradient
 import com.example.expensecalculator.ui.components.AppLogo
 import com.example.expensecalculator.ui.theme.LightStatusBarIcons
 import kotlinx.coroutines.launch
+import com.example.expensecalculator.ui.components.LanguagePicker
+import com.example.expensecalculator.util.tr
 
 @Composable
 fun LoginScreen() {
@@ -82,7 +84,7 @@ fun LoginScreen() {
                 block()
             } catch (_: GetCredentialCancellationException) {
             } catch (e: Exception) {
-                error = e.localizedMessage ?: "Sign-in failed"
+                error = e.localizedMessage ?: tr("Sign-in failed")
             } finally {
                 busy = false
             }
@@ -110,12 +112,12 @@ fun LoginScreen() {
                 AppLogo(64.dp)
                 Spacer(Modifier.height(20.dp))
                 Text(
-                    "Spend smarter,\ntogether.", color = Color.White,
+                    tr("Spend smarter,\ntogether."), color = Color.White,
                     style = MaterialTheme.typography.headlineLarge,
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    "Track expenses in shared books that sync instantly with your family.",
+                    tr("Track expenses in shared books that sync instantly with your family."),
                     color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodyLarge,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -123,6 +125,8 @@ fun LoginScreen() {
         }
 
         Column(Modifier.padding(24.dp)) {
+            LanguagePicker()
+            Spacer(Modifier.height(20.dp))
             OutlinedButton(
                 onClick = { run { auth.signInWithGoogle(context) } },
                 enabled = !busy,
@@ -131,13 +135,13 @@ fun LoginScreen() {
             ) {
                 Text("G", fontWeight = FontWeight.Black, color = Color(0xFF4285F4), style = MaterialTheme.typography.titleLarge)
                 Spacer(Modifier.width(12.dp))
-                Text("Continue with Google")
+                Text(tr("Continue with Google"))
             }
 
             Row(Modifier.padding(vertical = 20.dp), verticalAlignment = Alignment.CenterVertically) {
                 HorizontalDivider(Modifier.weight(1f))
                 Text(
-                    "  or use email  ", style = MaterialTheme.typography.labelMedium,
+                    " " + tr("or use email") + " ", style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 HorizontalDivider(Modifier.weight(1f))
@@ -145,25 +149,25 @@ fun LoginScreen() {
 
             AnimatedVisibility(signUp) {
                 OutlinedTextField(
-                    name, { name = it }, label = { Text("Your name") },
+                    name, { name = it }, label = { Text(tr("Your name")) },
                     leadingIcon = { Icon(Icons.Filled.Person, null) },
                     singleLine = true, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                     shape = MaterialTheme.shapes.medium,
                 )
             }
             OutlinedTextField(
-                email, { email = it }, label = { Text("Email") },
+                email, { email = it }, label = { Text(tr("Email")) },
                 leadingIcon = { Icon(Icons.Filled.Email, null) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true, modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
             )
             Spacer(Modifier.height(12.dp))
             OutlinedTextField(
-                password, { password = it }, label = { Text("Password") },
+                password, { password = it }, label = { Text(tr("Password")) },
                 leadingIcon = { Icon(Icons.Filled.Lock, null) },
                 trailingIcon = {
                     IconButton(onClick = { showPassword = !showPassword }) {
-                        Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, "Show password")
+                        Icon(if (showPassword) Icons.Filled.VisibilityOff else Icons.Filled.Visibility, tr("Show password"))
                     }
                 },
                 visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
@@ -185,8 +189,8 @@ fun LoginScreen() {
                 onClick = {
                     when {
                         email.isBlank() || password.length < 6 ->
-                            error = "Enter your email and a password of at least 6 characters."
-                        signUp && name.isBlank() -> error = "Enter your name so others know who added what."
+                            error = tr("Enter your email and a password of at least 6 characters.")
+                        signUp && name.isBlank() -> error = tr("Enter your name so others know who added what.")
                         signUp -> run { auth.signUpWithEmail(name, email, password) }
                         else -> run { auth.signInWithEmail(email, password) }
                     }
@@ -196,7 +200,7 @@ fun LoginScreen() {
                 shape = MaterialTheme.shapes.medium,
             ) {
                 if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                else Text(if (signUp) "Create account" else "Sign in")
+                else Text(if (signUp) tr("Create account") else tr("Sign in"))
             }
 
             Row(
@@ -205,16 +209,16 @@ fun LoginScreen() {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(onClick = { signUp = !signUp; error = null }) {
-                    Text(if (signUp) "Have an account? Sign in" else "New here? Create account")
+                    Text(if (signUp) tr("Have an account? Sign in") else tr("New here? Create account"))
                 }
                 if (!signUp) {
                     TextButton(onClick = {
-                        if (email.isBlank()) error = "Enter your email first."
+                        if (email.isBlank()) error = tr("Enter your email first.")
                         else run {
                             auth.sendPasswordReset(email)
-                            info = "Password reset email sent to $email"
+                            info = tr("Password reset email sent to {0}", email)
                         }
-                    }) { Text("Forgot?") }
+                    }) { Text(tr("Forgot?")) }
                 }
             }
         }

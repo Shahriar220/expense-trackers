@@ -5,12 +5,13 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
-import { cssColor, type Category } from '../../core/categories'
+import { categoryName, cssColor, type Category } from '../../core/categories'
 import { monthLabel, currentMonth } from '../../core/dates'
-import { formatMoney, initials } from '../../core/format'
-import { category, memberName, type Book, type Transaction } from '../../core/models'
+import { initials, signed } from '../../core/format'
+import { category, memberName, txLabel, type Book, type Transaction } from '../../core/models'
 import { ROLES, type Access, type RoleKey } from '../../core/roles'
 import { useApp } from '../../state/app'
+import { t } from '../../core/i18n'
 
 export const CATEGORY_ICONS: Record<string, LucideIcon> = {
   restaurant: UtensilsCrossed, cart: ShoppingCart, car: Car, bolt: Zap, home: House, bag: ShoppingBag,
@@ -41,7 +42,7 @@ export function AppLogo({ size = 40, className }: { size?: number; className?: s
   return <img src="/logo.svg" width={size} height={size} alt="" className={className} style={{ borderRadius: size * 0.28 }} />
 }
 
-export function Loading({ label = 'Loading…' }: { label?: string }) {
+export function Loading({ label = t('Loading…') }: { label?: string }) {
   return (
     <div className="center" role="status">
       <div className="stack" style={{ alignItems: 'center' }}>
@@ -83,7 +84,7 @@ export function Sheet({ title, subtitle, onClose, children, icon }: {
             <h2 id={id}>{title}</h2>
             {subtitle && <p>{subtitle}</p>}
           </div>
-          <button className="icon-btn" onClick={onClose} aria-label="Close"><X size={20} /></button>
+          <button className="icon-btn" onClick={onClose} aria-label={t('Close')}><X size={20} /></button>
         </div>
         <div className="sheet-body">{children}</div>
       </div>
@@ -98,7 +99,7 @@ export function Confirm({ title, text, confirm, danger, onConfirm, onClose }: {
     <Sheet title={title} onClose={onClose}>
       <p className="muted">{text}</p>
       <div className="sheet-actions">
-        <button className="btn text" onClick={onClose}>Cancel</button>
+        <button className="btn text" onClick={onClose}>{t('Cancel')}</button>
         <button className={`btn${danger ? ' danger' : ''}`} onClick={() => { onConfirm(); onClose() }}>{confirm}</button>
       </div>
     </Sheet>
@@ -109,10 +110,10 @@ export function Toasts() {
   const { toasts, dismissToast } = useApp()
   return (
     <div className="toasts" aria-live="polite">
-      {toasts.map((t) => (
-        <div key={t.id} className="toast">
-          <span>{t.text}</span>
-          {t.action && <button onClick={() => { t.action?.(); dismissToast(t.id) }}>{t.actionLabel}</button>}
+      {toasts.map((m) => (
+        <div key={m.id} className="toast">
+          <span>{m.text}</span>
+          {m.action && <button onClick={() => { m.action?.(); dismissToast(m.id) }}>{m.actionLabel}</button>}
         </div>
       ))}
     </div>
@@ -132,9 +133,9 @@ export function MonthSwitcher() {
   const { month, shiftMonth, setMonth } = useApp()
   return (
     <div className="month-switch">
-      <button className="icon-btn" onClick={() => shiftMonth(-1)} aria-label="Previous month"><ChevronLeft size={18} /></button>
-      <b onDoubleClick={() => setMonth(currentMonth())} title="Double-click for this month">{monthLabel(month)}</b>
-      <button className="icon-btn" onClick={() => shiftMonth(1)} aria-label="Next month" disabled={month >= currentMonth()} style={{ opacity: month >= currentMonth() ? 0.3 : 1 }}>
+      <button className="icon-btn" onClick={() => shiftMonth(-1)} aria-label={t('Previous month')}><ChevronLeft size={18} /></button>
+      <b onDoubleClick={() => setMonth(currentMonth())} title={t('Double-click for this month')}>{monthLabel(month)}</b>
+      <button className="icon-btn" onClick={() => shiftMonth(1)} aria-label={t('Next month')} disabled={month >= currentMonth()} style={{ opacity: month >= currentMonth() ? 0.3 : 1 }}>
         <ChevronRight size={18} />
       </button>
     </div>
@@ -170,28 +171,28 @@ export const ROLE_ICONS: Record<RoleKey, LucideIcon> = {
 
 export function RoleChip({ access, onClick }: { access: Access; onClick?: () => void }) {
   const Icon = ROLE_ICONS[access.role]
-  const body = <><Icon size={14} />{ROLES[access.role].label}{onClick && <ChevronDown size={14} />}</>
+  const body = <><Icon size={14} />{t(ROLES[access.role].label)}{onClick && <ChevronDown size={14} />}</>
   return onClick
-    ? <button type="button" className="role-chip" onClick={onClick} aria-label={`Role: ${ROLES[access.role].label}. Change`}>{body}</button>
+    ? <button type="button" className="role-chip" onClick={onClick} aria-label={t('Role: {0}. Change', t(ROLES[access.role].label))}>{body}</button>
     : <span className="role-chip">{body}</span>
 }
 
-export function TxRow({ b, t, onClick }: { b: Book; t: Transaction; onClick: () => void }) {
-  const c = category(b, t.categoryId)
-  const settlement = t.type === 'settlement'
+export function TxRow({ b, t: tx, onClick }: { b: Book; t: Transaction; onClick: () => void }) {
+  const c = category(b, tx.categoryId)
+  const settlement = tx.type === 'settlement'
   const sub = settlement
-    ? `Settle-up · ${t.paymentMethod}`
-    : [c.name, b.splitMode ? `paid by ${memberName(b, t.paidBy)}` : b.memberIds.length > 1 ? t.createdByName : '', t.paymentMethod]
+    ? t('Settle-up · {0}', t(tx.paymentMethod))
+    : [categoryName(c), b.splitMode ? t('paid by {0}', memberName(b, tx.paidBy)) : b.memberIds.length > 1 ? tx.createdByName : '', t(tx.paymentMethod)]
       .filter(Boolean).join(' · ')
   return (
     <button className="row" onClick={onClick}>
       {settlement ? <span className="cat-icon" style={{ background: 'var(--surface-2)', color: 'var(--on-2)' }}>⇄</span> : <CategoryIcon c={c} />}
       <span className="grow">
-        <span className="title" style={{ display: 'block' }}>{t.title || c.name}</span>
+        <span className="title" style={{ display: 'block' }}>{txLabel(b, tx)}</span>
         <span className="sub" style={{ display: 'block' }}>{sub}</span>
       </span>
-      <span className={`amt ${t.type === 'income' ? 'income' : settlement ? '' : 'expense'}`}>
-        {t.type === 'income' ? '+' : settlement ? '' : '−'}{formatMoney(t.amount, b.currency)}
+      <span className={`amt ${tx.type === 'income' ? 'income' : settlement ? '' : 'expense'}`}>
+        {signed(tx.type === 'income' ? '+' : settlement ? '' : '−', tx.amount, b.currency)}
       </span>
     </button>
   )

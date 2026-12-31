@@ -4,6 +4,8 @@ import com.example.expensecalculator.data.Book
 import com.example.expensecalculator.data.Category
 import com.example.expensecalculator.data.PAYMENT_METHODS
 import com.example.expensecalculator.data.TxType
+import com.example.expensecalculator.util.asciiDigits
+import com.example.expensecalculator.util.plainNumber
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.Month
@@ -64,10 +66,8 @@ object Resolve {
         "dividend", "interest", "freelance", "invoice paid", "sold",
     )
 
-    /** Bangla digits typed on a Bangla keyboard become ASCII digits. */
-    fun normalize(text: String): String = buildString {
-        for (ch in text) append(if (ch in '০'..'৯') '0' + (ch - '০') else ch)
-    }.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim()
+    /** Lower case, single spaces, and digits of any script as ASCII digits. */
+    fun normalize(text: String): String = asciiDigits(text).lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim()
 
     /** \p{M} keeps Bangla vowel signs attached to their letters. */
     fun words(text: String): List<String> = normalize(text).split(Regex("[^\\p{L}\\p{M}\\p{N}_]+")).filter { it.isNotBlank() }
@@ -77,15 +77,18 @@ object Resolve {
         if (phrase.isNullOrBlank()) return null
         val p = normalize(phrase)
         val pool = book.categories.filter { type == null || type == TxType.SETTLEMENT || it.forIncome == (type == TxType.INCOME) }
-        pool.firstOrNull { it.id == p || normalize(it.name) == p }?.let { return it }
+        pool.firstOrNull { it.id == p || normalize(it.name) == p || normalize(it.label) == p }?.let { return it }
         pool.firstOrNull { normalize(it.name).startsWith(p) || p.startsWith(normalize(it.name)) }?.let { return it }
         val ws = words(p).toSet()
         // Custom categories by any word of their name, e.g. "Petrol" for "Car & Petrol".
         pool.filter { it.custom }.firstOrNull { c -> words(c.name).any { it.length > 2 && it in ws } }?.let { return it }
         // The category with the most keyword hits wins; a phrase ("cox's bazar") outweighs a word ("bazar").
+        val folded = QuickWords.fold(p)
+        val foldedWords = words(folded)
         KEYWORDS.mapNotNull { (id, keys) ->
             val c = pool.firstOrNull { it.id == id } ?: return@mapNotNull null
-            val score = keys.sumOf { k -> if (' ' in k) (if (p.contains(k)) 2 else 0) else (if (k in ws) 1 else 0) }
+            val score = keys.sumOf { k -> if (' ' in k) (if (p.contains(k)) 2 else 0) else (if (k in ws) 1 else 0) } +
+                QuickWords.categories[id].orEmpty().sumOf { k -> QuickWords.match(folded, foldedWords, k) }
             (c to score).takeIf { score > 0 }
         }.maxByOrNull { it.second }?.let { return it.first }
         // A plural or near form of a category name word ("medicine" vs "Health" won't match, "shoe" vs "shoes" will).
@@ -94,7 +97,7 @@ object Resolve {
 
     fun looksLikeIncome(text: String): Boolean {
         val p = normalize(text)
-        return INCOME_WORDS.any { w -> Regex("\\b${Regex.escape(w)}\\b").containsMatchIn(p) }
+        return INCOME_WORDS.any { w -> Regex("\\b${Regex.escape(w)}\\b").containsMatchIn(p) } || QuickWords.says(p, QuickWords.income)
     }
 
     /** Maps bKash, Nagad, card, bank transfer… onto the app's payment methods. */
@@ -107,7 +110,7 @@ object Resolve {
             listOf("card", "visa", "mastercard", "amex", "debit", "credit").any { Regex("\\b$it\\b").containsMatchIn(p) } -> "Card"
             listOf("bank", "transfer", "cheque", "check", "npsb", "beftn").any { Regex("\\b$it\\b").containsMatchIn(p) } -> "Bank"
             Regex("\\bcash\\b").containsMatchIn(p) -> "Cash"
-            else -> null
+            else -> QuickWords.payments.entries.firstOrNull { QuickWords.says(p, it.value) }?.key
         }
     }
 
@@ -158,8 +161,9 @@ object Resolve {
         }
         when {
             p.contains("day before yesterday") -> return today.minusDays(2)
-            Regex("\\byesterday\\b").containsMatchIn(p) -> return today.minusDays(1)
-            Regex("\\b(today|tonight|this morning|now)\\b").containsMatchIn(p) -> return today
+            QuickWords.says(p, QuickWords.dayBeforeYesterday) -> return today.minusDays(2)
+            Regex("\\byesterday\\b").containsMatchIn(p) || QuickWords.says(p, QuickWords.yesterday) -> return today.minusDays(1)
+            Regex("\\b(today|tonight|this morning|now)\\b").containsMatchIn(p) || QuickWords.says(p, QuickWords.today) -> return today
         }
         Regex("(\\d+) days? ago").find(p)?.let { return today.minusDays(it.groupValues[1].toLong()) }
         DayOfWeek.entries.forEach { d ->
@@ -193,23 +197,29 @@ object Resolve {
         return null
     }
 
+    private val MULTIPLIERS: Map<String, Double> by lazy {
+        mapOf("k" to 1e3, "thousand" to 1e3, "lakh" to 1e5, "lac" to 1e5, "lakhs" to 1e5, "m" to 1e6, "million" to 1e6) +
+            QuickWords.thousand.associateWith { 1e3 } + QuickWords.lakh.associateWith { 1e5 }
+    }
+
+    private val AMOUNT by lazy {
+        // Longest first, so "lakhs" isn't read as "lakh" and a stray s.
+        fun either(words: Collection<String>) = words.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) }
+        val currency = either(QuickWords.currency + listOf("tk", "taka", "bdt"))
+        Regex("(\\d[\\d,]*(?:\\.\\d+)?)\\s*(${either(MULTIPLIERS.keys)})?\\s?(?:$currency)?(?![\\p{L}\\p{M}\\p{N}_])")
+    }
+
     /** The first amount in the text: "1,200", "1200tk", "৳ 350.50", "1.5k", "2 lakh". */
     fun amount(text: String): Double? {
-        val p = normalize(text).replace("৳", " ").replace("$", " ")
+        val p = QuickWords.fold(text).replace("৳", " ").replace("$", " ")
         // Skip numbers that are clearly dates: 2026-12-05, 5/12, "5 dec", "dec 5".
         val withoutDates = p.replace(Regex("\\b\\d{4}-\\d{1,2}(-\\d{1,2})?\\b"), " ")
             .replace(Regex("\\b\\d{1,2}/\\d{1,2}(/\\d{2,4})?\\b"), " ")
             .replace(Regex("\\b\\d{1,2}(st|nd|rd|th)?\\s+(${MONTHS.keys.joinToString("|")})\\b"), " ")
             .replace(Regex("\\b(${MONTHS.keys.joinToString("|")})\\s+\\d{1,2}(st|nd|rd|th)?\\b"), " ")
             .replace(Regex("\\b\\d+ (days?|months?) ago\\b"), " ")
-        val m = Regex("(\\d[\\d,]*(?:\\.\\d+)?)\\s*(k|thousand|lakhs|lakh|lac|m|million)?(?:tk|taka|bdt|টাকা)?(?![\\p{L}\\p{M}\\p{N}_])").find(withoutDates) ?: return null
-        val base = m.groupValues[1].replace(",", "").toDoubleOrNull() ?: return null
-        val mult = when (m.groupValues[2]) {
-            "k", "thousand" -> 1_000.0
-            "lakh", "lac", "lakhs" -> 100_000.0
-            "m", "million" -> 1_000_000.0
-            else -> 1.0
-        }
-        return (base * mult).takeIf { it > 0 }
+        val m = AMOUNT.find(withoutDates) ?: return null
+        val base = plainNumber(m.groupValues[1]).toDoubleOrNull() ?: return null
+        return (base * (MULTIPLIERS[m.groupValues[2]] ?: 1.0)).takeIf { it > 0 }
     }
 }

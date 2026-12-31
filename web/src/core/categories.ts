@@ -1,5 +1,8 @@
 // Mirrors app/.../data/Categories.kt. Colors are stored as ARGB numbers (0xFFRRGGBB) like Android.
 
+
+import { t } from './i18n'
+
 export interface Category {
   id: string
   name: string
@@ -52,6 +55,9 @@ export const PICKABLE_COLORS = [
   0xff26c6da, 0xff26a69a, 0xff66bb6a, 0xffd4e157, 0xffffca28, 0xffffa726,
   0xffff7043, 0xff8d6e63, 0xff78909c,
 ]
+
+/** The name to show: built-in categories are translated, a custom one keeps the name it was given. */
+export const categoryName = (c: Category) => (c.custom ? c.name : t(c.name))
 
 /** 0xFFRRGGBB -> "#rrggbb" */
 export const cssColor = (argb: number) => '#' + (argb % 0x1000000).toString(16).padStart(6, '0')

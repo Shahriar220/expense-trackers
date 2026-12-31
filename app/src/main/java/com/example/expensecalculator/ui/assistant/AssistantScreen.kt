@@ -81,13 +81,20 @@ import com.example.expensecalculator.ui.components.CategoryBadge
 import com.example.expensecalculator.ui.components.rememberSpeechInput
 import com.example.expensecalculator.util.formatMoney
 import com.example.expensecalculator.util.friendlyLabel
+import com.example.expensecalculator.util.formatDecimal
+import com.example.expensecalculator.util.formatSigned
+import com.example.expensecalculator.util.msg
+import com.example.expensecalculator.util.tr
+
+/** An entry, so its translation is sent as it is; the rules read questions in English only. */
+private val EXAMPLE_ENTRY = msg("lunch 350 bkash")
 
 private val SUGGESTIONS = listOf(
-    "How much did I spend this month?",
-    "Am I over budget?",
-    "Show my biggest expenses",
-    "lunch 350 bkash",
-    "How do I invite someone?",
+    msg("How much did I spend this month?"),
+    msg("Am I over budget?"),
+    msg("Show my biggest expenses"),
+    EXAMPLE_ENTRY,
+    msg("How do I invite someone?"),
 )
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -115,13 +122,13 @@ fun AssistantScreen(vm: MainViewModel, onBack: () -> Unit, onReviewDraft: () -> 
     val keyboardOpen = WindowInsets.isImeVisible
     LaunchedEffect(chat.size, busy, keyboardOpen) { if (chat.isNotEmpty()) list.animateScrollToItem(chat.size - 1 + if (busy) 1 else 0) }
 
-    fun send(text: String) {
+    fun send(text: String, shown: String = text) {
         if (text.isBlank() || busy) return
-        a.send(text, b, user?.uid)
+        a.send(text, b, user?.uid, shown)
         input = ""
     }
 
-    val speak = rememberSpeechInput("Ask, or say what you spent", ::send)
+    val speak = rememberSpeechInput(tr("Ask, or say what you spent")) { send(it) }
 
     if (setup) ModelSetupDialog(vm, onDismiss = { setup = false })
 
@@ -132,21 +139,21 @@ fun AssistantScreen(vm: MainViewModel, onBack: () -> Unit, onReviewDraft: () -> 
                     Text(ASSISTANT_NAME)
                     Text(
                         when {
-                            engine == EngineState.Ready -> "${(model as? ModelState.Ready)?.model?.label ?: "Model"} · on this phone"
-                            engine == EngineState.Loading -> "Starting the model…"
-                            else -> "Basic mode · on this phone"
+                            engine == EngineState.Ready -> tr("{0} · on this phone", (model as? ModelState.Ready)?.model?.label ?: tr("Model"))
+                            engine == EngineState.Loading -> tr("Starting the model…")
+                            else -> tr("Basic mode · on this phone")
                         },
                         style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } },
             actions = {
                 Box {
-                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "More options") }
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, tr("More options")) }
                     DropdownMenu(menu, { menu = false }) {
-                        DropdownMenuItem({ Text("Clear chat") }, onClick = { a.clear(); menu = false }, enabled = chat.isNotEmpty())
-                        if (a.models.supported) DropdownMenuItem({ Text("Model and storage") }, onClick = { setup = true; menu = false })
+                        DropdownMenuItem({ Text(tr("Clear chat")) }, onClick = { a.clear(); menu = false }, enabled = chat.isNotEmpty())
+                        if (a.models.supported) DropdownMenuItem({ Text(tr("Model and storage")) }, onClick = { setup = true; menu = false })
                     }
                 }
             },
@@ -169,7 +176,7 @@ fun AssistantScreen(vm: MainViewModel, onBack: () -> Unit, onReviewDraft: () -> 
                     CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                     Spacer(Modifier.size(10.dp))
                     Text(
-                        if (engine == EngineState.Ready) "Thinking…" else "Working it out…",
+                        if (engine == EngineState.Ready) tr("Thinking…") else tr("Working it out…"),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -183,15 +190,15 @@ fun AssistantScreen(vm: MainViewModel, onBack: () -> Unit, onReviewDraft: () -> 
                 // Enter sends (hardware keyboards, and keyboards that ignore the Send action); text stays one message.
                 { v -> if (v.endsWith("\n") && !input.endsWith("\n")) send(v.trimEnd('\n')) else input = v },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text("Ask, or type “lunch 350”") },
+                placeholder = { Text(tr("Ask, or type “lunch 350”")) },
                 maxLines = 4, shape = RoundedCornerShape(24.dp),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                 keyboardActions = KeyboardActions(onSend = { send(input) }),
             )
             if (input.isBlank()) {
-                IconButton(onClick = speak) { Icon(Icons.Filled.Mic, "Speak") }
+                IconButton(onClick = speak) { Icon(Icons.Filled.Mic, tr("Speak")) }
             } else {
-                IconButton(onClick = { send(input) }, enabled = !busy) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
+                IconButton(onClick = { send(input) }, enabled = !busy) { Icon(Icons.AutoMirrored.Filled.Send, tr("Send")) }
             }
         }
     }
@@ -199,27 +206,27 @@ fun AssistantScreen(vm: MainViewModel, onBack: () -> Unit, onReviewDraft: () -> 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Welcome(book: Book, onPick: (String) -> Unit) {
+private fun Welcome(book: Book, onPick: (text: String, shown: String) -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Icons.Filled.AutoAwesome, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(12.dp))
-        Text("Hi, I'm $ASSISTANT_NAME", style = MaterialTheme.typography.titleLarge)
+        Text(tr("Hi, I'm {0}", ASSISTANT_NAME), style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.height(6.dp))
         Text(
-            "Ask me about ${book.name}: spending, budgets and balances. Tell me new entries in plain words, or ask how to use the app.",
+            tr("Ask me about {0}: spending, budgets and balances. Tell me new entries in plain words, or ask how to use the app.", book.name),
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )
         Spacer(Modifier.height(16.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
-            SUGGESTIONS.forEach { s -> AssistChip(onClick = { onPick(s) }, label = { Text(s) }) }
+            SUGGESTIONS.forEach { s -> AssistChip(onClick = { onPick(if (s == EXAMPLE_ENTRY) tr(s) else s, tr(s)) }, label = { Text(tr(s)) }) }
         }
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.Lock, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.size(6.dp))
             Text(
-                "Runs on this phone. Your questions and data never leave it.",
+                tr("Runs on this phone. Your questions and data never leave it."),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -263,19 +270,19 @@ private fun DraftCard(d: DraftEntry, book: Book, myUid: String?, onReview: (Draf
                     Text(d.title, style = MaterialTheme.typography.titleMedium)
                     Text(
                         listOfNotNull(
-                            cat.name, d.paymentMethod, d.date.friendlyLabel(),
-                            d.paidBy?.let { "paid by ${if (it == myUid) "you" else book.memberName(it)}" },
+                            cat.label, tr(d.paymentMethod), d.date.friendlyLabel(),
+                            d.paidBy?.let { tr("paid by {0}", if (it == myUid) tr("you") else book.memberName(it)) },
                         ).joinToString(" · "),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 Text(
-                    (if (d.type == TxType.INCOME) "+" else "") + formatMoney(d.amount, book.currency),
+                    formatSigned(if (d.type == TxType.INCOME) "+" else "", d.amount, book.currency),
                     style = MaterialTheme.typography.titleMedium,
                 )
             }
             Spacer(Modifier.height(12.dp))
-            Button(onClick = { onReview(d) }, modifier = Modifier.fillMaxWidth()) { Text("Review and save") }
+            Button(onClick = { onReview(d) }, modifier = Modifier.fillMaxWidth()) { Text(tr("Review and save")) }
         }
     }
 }
@@ -290,50 +297,50 @@ private fun ModelBanner(model: ModelState, engine: EngineState, supported: Boole
                 when {
                     engine is EngineState.Failed -> {
                         Text(engine.reason, style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = onSetup) { Text("Model and storage") }
+                        TextButton(onClick = onSetup) { Text(tr("Model and storage")) }
                     }
                     engine == EngineState.Loading -> {
-                        Text("Starting the model… the first time takes a few seconds.", style = MaterialTheme.typography.bodyMedium)
+                        Text(tr("Starting the model… the first time takes a few seconds."), style = MaterialTheme.typography.bodyMedium)
                         Spacer(Modifier.height(8.dp))
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                     model is ModelState.Downloading -> {
                         Text(
-                            "Downloading ${model.model.label}: ${"%.1f".format(model.done / 1e9)} of ${model.model.sizeLabel}" +
-                                if (model.waitingForWifi) " · waiting for Wi-Fi" else "",
+                            tr("Downloading {0}: {1} of {2}", model.model.label, formatDecimal(model.done / 1e9, 1), model.model.sizeLabel) +
+                                if (model.waitingForWifi) " · " + tr("waiting for Wi-Fi") else "",
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Spacer(Modifier.height(8.dp))
                         LinearProgressIndicator({ model.progress }, Modifier.fillMaxWidth())
                         Text(
-                            "Basic answers work in the meantime.", style = MaterialTheme.typography.bodySmall,
+                            tr("Basic answers work in the meantime."), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp),
                         )
                     }
                     model is ModelState.Checking -> {
-                        Text("Checking the downloaded file…", style = MaterialTheme.typography.bodyMedium)
+                        Text(tr("Checking the downloaded file…"), style = MaterialTheme.typography.bodyMedium)
                         Spacer(Modifier.height(8.dp))
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                     model is ModelState.Failed -> {
                         Text(model.reason, style = MaterialTheme.typography.bodyMedium)
-                        TextButton(onClick = onSetup) { Text("Try again") }
+                        TextButton(onClick = onSetup) { Text(tr("Try again")) }
                     }
                     !supported -> {
-                        Text("Basic mode", style = MaterialTheme.typography.titleSmall)
+                        Text(tr("Basic mode"), style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Quick entries and common questions work on this phone. The smarter on-device model needs a 64-bit phone.",
+                            tr("Quick entries and common questions work on this phone. The smarter on-device model needs a 64-bit phone."),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     else -> {
-                        Text("Basic mode", style = MaterialTheme.typography.titleSmall)
+                        Text(tr("Basic mode"), style = MaterialTheme.typography.titleSmall)
                         Text(
-                            "Simple questions and quick entries work now. For smarter answers, download the on-device model once (Wi-Fi).",
+                            tr("Simple questions and quick entries work now. For smarter answers, download the on-device model once (Wi-Fi)."),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(8.dp))
-                        FilledTonalButton(onClick = onSetup) { Text("Get the model") }
+                        FilledTonalButton(onClick = onSetup) { Text(tr("Get the model")) }
                     }
                 }
             }
@@ -352,12 +359,12 @@ private fun ModelSetupDialog(vm: MainViewModel, onDismiss: () -> Unit) {
     val downloading = state is ModelState.Downloading
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("$ASSISTANT_NAME's model") },
+        title = { Text(tr("{0}'s model", ASSISTANT_NAME)) },
         text = {
             Column {
                 Text(
-                    "The model runs on this phone, so it works offline and nothing you ask is sent anywhere. " +
-                        "It's downloaded once from Hugging Face. Free space: ${"%.1f GB".format(models.freeBytes() / 1e9)}.",
+                    tr("The model runs on this phone, so it works offline and nothing you ask is sent anywhere.") + " " +
+                        tr("It's downloaded once from Hugging Face. Free space: {0} GB.", formatDecimal(models.freeBytes() / 1e9, 1)),
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 Spacer(Modifier.height(12.dp))
@@ -366,19 +373,19 @@ private fun ModelSetupDialog(vm: MainViewModel, onDismiss: () -> Unit) {
                         RadioButton(pick == m, { pick = m }, enabled = !downloading)
                         Column(Modifier.padding(top = 12.dp)) {
                             Text(
-                                "${m.label} · ${m.sizeLabel}" + (if (m == installed) " · installed" else ""),
+                                "${m.label} · ${m.sizeLabel}" + (if (m == installed) " · " + tr("installed") else ""),
                                 style = MaterialTheme.typography.titleSmall,
                             )
-                            Text(m.blurb, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr(m.blurb), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             if (!models.fits(m)) Text(
-                                "This phone has ${"%.0f".format(models.ramGb())} GB of memory, so the model may be slow or fail to start. Basic mode keeps working either way.",
+                                tr("This phone has {0} GB of memory, so the model may be slow or fail to start. Basic mode keeps working either way.", formatDecimal(models.ramGb().toDouble(), 0)),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
                             )
                         }
                     }
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Use mobile data too", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Use mobile data too"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                     Switch(mobileData, { mobileData = it }, enabled = !downloading)
                 }
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -386,17 +393,17 @@ private fun ModelSetupDialog(vm: MainViewModel, onDismiss: () -> Unit) {
         },
         confirmButton = {
             when {
-                downloading -> TextButton(onClick = { models.cancel(); models.refresh(); onDismiss() }) { Text("Cancel download") }
-                pick == installed -> TextButton(onClick = onDismiss) { Text("Done") }
+                downloading -> TextButton(onClick = { models.cancel(); models.refresh(); onDismiss() }) { Text(tr("Cancel download")) }
+                pick == installed -> TextButton(onClick = onDismiss) { Text(tr("Done")) }
                 else -> Button(onClick = {
                     error = models.download(pick, mobileData)
                     if (error == null) onDismiss()
-                }) { Text("Download ${pick.sizeLabel}") }
+                }) { Text(tr("Download {0}", pick.sizeLabel)) }
             }
         },
         dismissButton = {
-            if (installed != null && !downloading) TextButton(onClick = { models.delete(); onDismiss() }) { Text("Delete model") }
-            else TextButton(onClick = onDismiss) { Text("Close") }
+            if (installed != null && !downloading) TextButton(onClick = { models.delete(); onDismiss() }) { Text(tr("Delete model")) }
+            else TextButton(onClick = onDismiss) { Text(tr("Close")) }
         },
     )
 }

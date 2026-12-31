@@ -3,6 +3,7 @@
 // from Hugging Face (Apache 2.0) and the runtime from jsDelivr; questions and entries go to neither.
 import type { Engine } from '@litert-lm/core'
 import type { LlmEngine, Turn } from '../core/assistant'
+import { localDigits, t } from '../core/i18n'
 
 export const MODEL_LABEL = 'Gemma 4 E2B'
 export const MODEL_SIZE_LABEL = '2.3 GB'
@@ -28,10 +29,10 @@ const cacheLib = () => import('@litert-lm/core/model-cache')
 export async function whyUnsupported(): Promise<string | null> {
   const nav = navigator as Navigator & { gpu?: { requestAdapter(): Promise<unknown> }; storageBuckets?: unknown }
   // Without Storage Buckets the runtime can't keep the model, and would download it on every visit.
-  if (!nav.gpu || !nav.storageBuckets) return 'The smarter model needs Chrome or Edge on a computer.'
-  if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return 'The smarter model needs Chrome or Edge on a computer. On an Android phone, use the app.'
+  if (!nav.gpu || !nav.storageBuckets) return t('The smarter model needs Chrome or Edge on a computer.')
+  if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) return t('The smarter model needs Chrome or Edge on a computer. On an Android phone, use the app.')
   const adapter = await nav.gpu.requestAdapter().catch(() => null)
-  return adapter ? null : "This computer's graphics card can't run the smarter model."
+  return adapter ? null : t("This computer's graphics card can't run the smarter model.")
 }
 
 export async function isDownloaded(): Promise<boolean> {
@@ -42,7 +43,7 @@ export async function isDownloaded(): Promise<boolean> {
 /** Downloads the model and keeps it in the browser's storage. */
 export async function download(onProgress: (ratio: number) => void, signal: AbortSignal) {
   const { quota = Infinity, usage = 0 } = (await navigator.storage?.estimate?.()) ?? {}
-  if (quota - usage < 2.6e9) throw new Error(`There isn't enough free space for the model (${MODEL_SIZE_LABEL}).`)
+  if (quota - usage < 2.6e9) throw new Error(t("There isn't enough free space for the model ({0}).", localDigits(MODEL_SIZE_LABEL)))
   const { prefetchModel } = await cacheLib()
   await prefetchModel(MODEL, {
     signal, onProgress: ({ loadedBytes }) => onProgress(loadedBytes / MODEL.size),

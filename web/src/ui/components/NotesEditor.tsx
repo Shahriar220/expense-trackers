@@ -1,15 +1,16 @@
 import { Bold, Italic, List, ListOrdered, Strikethrough } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { htmlToNotes, notesToHtml, parseNotes, type Span } from '../../core/notes'
+import { msg, t } from '../../core/i18n'
 
 type Command = 'bold' | 'italic' | 'strikeThrough' | 'insertUnorderedList' | 'insertOrderedList'
 
 const TOOLS: { cmd: Command; label: string; keys: string; icon: typeof Bold }[] = [
-  { cmd: 'bold', label: 'Bold', keys: '⌘B', icon: Bold },
-  { cmd: 'italic', label: 'Italic', keys: '⌘I', icon: Italic },
-  { cmd: 'strikeThrough', label: 'Strikethrough', keys: '⌘⇧X', icon: Strikethrough },
-  { cmd: 'insertUnorderedList', label: 'Bulleted list', keys: '⌘⇧8', icon: List },
-  { cmd: 'insertOrderedList', label: 'Numbered list', keys: '⌘⇧7', icon: ListOrdered },
+  { cmd: 'bold', label: msg('Bold'), keys: '⌘B', icon: Bold },
+  { cmd: 'italic', label: msg('Italic'), keys: '⌘I', icon: Italic },
+  { cmd: 'strikeThrough', label: msg('Strikethrough'), keys: '⌘⇧X', icon: Strikethrough },
+  { cmd: 'insertUnorderedList', label: msg('Bulleted list'), keys: '⌘⇧8', icon: List },
+  { cmd: 'insertOrderedList', label: msg('Numbered list'), keys: '⌘⇧7', icon: ListOrdered },
 ]
 
 /**
@@ -57,13 +58,13 @@ export function NotesEditor({ value, onChange, maxLength, label, disabled }: {
 
   return (
     <div className={`notes-editor${disabled ? ' disabled' : ''}`}>
-      <div className="notes-toolbar" role="toolbar" aria-label="Format notes">
-        {TOOLS.map((t) => (
-          <button key={t.cmd} type="button" className={active.has(t.cmd) ? 'on' : ''} disabled={disabled}
-            aria-label={t.label} aria-pressed={active.has(t.cmd)} title={`${t.label} (${t.keys})`}
+      <div className="notes-toolbar" role="toolbar" aria-label={t('Format notes')}>
+        {TOOLS.map((tool) => (
+          <button key={tool.cmd} type="button" className={active.has(tool.cmd) ? 'on' : ''} disabled={disabled}
+            aria-label={t(tool.label)} aria-pressed={active.has(tool.cmd)} title={`${t(tool.label)} (${tool.keys})`}
             // Keep the text selected while clicking the button.
-            onMouseDown={(e) => e.preventDefault()} onClick={() => run(t.cmd)}>
-            <t.icon size={17} strokeWidth={2.4} />
+            onMouseDown={(e) => e.preventDefault()} onClick={() => run(tool.cmd)}>
+            <tool.icon size={17} strokeWidth={2.4} />
           </button>
         ))}
         <span className={`notes-count${value.length > maxLength ? ' over' : ''}`} aria-live="polite">
@@ -71,7 +72,7 @@ export function NotesEditor({ value, onChange, maxLength, label, disabled }: {
         </span>
       </div>
       <div ref={ref} className={`notes-area${empty ? ' empty' : ''}`} contentEditable={!disabled} suppressContentEditableWarning
-        role="textbox" aria-multiline="true" aria-label={label} data-placeholder="Add details, steps or a checklist…"
+        role="textbox" aria-multiline="true" aria-label={label} data-placeholder={t('Add details, steps or a checklist…')}
         onInput={sync}
         onKeyDown={(e) => {
           const mod = e.metaKey || e.ctrlKey

@@ -4,6 +4,7 @@ import android.content.Context
 import com.example.expensecalculator.data.Book
 import com.example.expensecalculator.data.Transaction
 import com.example.expensecalculator.data.TransactionRepository
+import com.example.expensecalculator.util.tr
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -86,8 +87,8 @@ class AssistantController(
                 _engine.value = EngineState.Ready
             } catch (t: Throwable) {
                 _engine.value = EngineState.Failed(
-                    if (t is OutOfMemoryError) "The phone doesn't have enough free memory for this model. Try the smaller one."
-                    else "The model couldn't start (${t.message ?: t.javaClass.simpleName}). Basic answers still work."
+                    if (t is OutOfMemoryError) tr("The phone doesn't have enough free memory for this model.")
+                    else tr("The model couldn't start ({0}). Basic answers still work.", t.message ?: t.javaClass.simpleName)
                 )
             }
         }
@@ -112,11 +113,12 @@ class AssistantController(
         _chat.value = emptyList()
     }
 
-    fun send(text: String, book: Book, myUid: String?) {
+    /** [shown] is what the chat displays, for a suggestion shown in the app's language but asked in English. */
+    fun send(text: String, book: Book, myUid: String?, shown: String = text) {
         val q = text.trim()
         if (q.isEmpty() || _busy.value) return
         val history = _chat.value.takeLast(Assistant.MAX_HISTORY).map { Turn(it.fromUser, it.text) }
-        _chat.update { it + ChatItem(nextId++, true, q) }
+        _chat.update { it + ChatItem(nextId++, true, shown.trim()) }
         _busy.value = true
         scope.launch {
             val reply = try {
@@ -124,7 +126,7 @@ class AssistantController(
                 val engine = loaded.takeIf { _engine.value == EngineState.Ready }
                 Assistant(engine).ask(q, history, ctx)
             } catch (e: Exception) {
-                AssistantReply("Sorry, I couldn't read this book's entries right now. Check your connection and try again.")
+                AssistantReply(tr("Sorry, I couldn't read this book's entries right now. Check your connection and try again."))
             }
             _chat.update { it + ChatItem(nextId++, false, reply.text, reply.draft, reply.byModel) }
             _busy.value = false

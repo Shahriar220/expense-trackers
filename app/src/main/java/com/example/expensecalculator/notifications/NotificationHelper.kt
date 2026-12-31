@@ -21,6 +21,7 @@ import androidx.core.content.ContextCompat
 import com.example.expensecalculator.MainActivity
 import com.example.expensecalculator.R
 import androidx.core.graphics.createBitmap
+import com.example.expensecalculator.util.tr
 
 object NotificationHelper {
     const val CH_ACTIVITY = "activity"
@@ -35,14 +36,14 @@ object NotificationHelper {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(
             listOf(
-                NotificationChannel(CH_ACTIVITY, "Shared activity", NotificationManager.IMPORTANCE_DEFAULT)
-                    .apply { description = "When someone you share a book with adds a transaction" },
-                NotificationChannel(CH_BUDGET, "Budget alerts", NotificationManager.IMPORTANCE_HIGH)
-                    .apply { description = "When spending gets close to or over a budget" },
-                NotificationChannel(CH_RECURRING, "Recurring bills", NotificationManager.IMPORTANCE_DEFAULT)
-                    .apply { description = "When a recurring transaction is added automatically" },
-                NotificationChannel(CH_REMINDER, "Daily reminder", NotificationManager.IMPORTANCE_LOW)
-                    .apply { description = "A daily nudge to log your expenses" },
+                NotificationChannel(CH_ACTIVITY, tr("Shared activity"), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = tr("When someone you share a book with adds a transaction") },
+                NotificationChannel(CH_BUDGET, tr("Budget alerts"), NotificationManager.IMPORTANCE_HIGH)
+                    .apply { description = tr("When spending gets close to or over a budget") },
+                NotificationChannel(CH_RECURRING, tr("Recurring bills"), NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = tr("When a recurring transaction is added automatically") },
+                NotificationChannel(CH_REMINDER, tr("Daily reminder"), NotificationManager.IMPORTANCE_LOW)
+                    .apply { description = tr("A daily nudge to log your expenses") },
             )
         )
     }

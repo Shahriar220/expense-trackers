@@ -39,7 +39,8 @@ object QuickEntry {
     /** True for "how much did I spend…", "show my budget", "who owes me?". */
     fun looksLikeQuestion(text: String): Boolean {
         val p = Resolve.normalize(text)
-        return p.endsWith("?") || QUESTION_START.containsMatchIn(p)
+        return p.endsWith("?") || p.endsWith("؟") || p.startsWith("¿") || QUESTION_START.containsMatchIn(p) ||
+            QuickWords.says(p, QuickWords.question)
     }
 
     /** A draft from [text], or null when it doesn't look like an entry (no amount, or a question). */
@@ -55,7 +56,7 @@ object QuickEntry {
         return DraftEntry(
             type = type,
             amount = amount,
-            title = title(text, book).ifBlank { category.name },
+            title = title(text, book).ifBlank { category.label },
             categoryId = category.id,
             paymentMethod = payment,
             date = date,
@@ -75,7 +76,7 @@ object QuickEntry {
     private fun title(text: String, book: Book): String {
         val names = book.people.flatMap { Resolve.words(it.name) }.toSet()
         val kept = Resolve.words(text).filter { w ->
-            w !in FILLER && w !in WEEKDAYS && w !in MONTH_WORDS && w !in names &&
+            w !in FILLER && w !in WEEKDAYS && w !in MONTH_WORDS && w !in names && QuickWords.fold(w) !in QuickWords.filler &&
                 !w.any { it.isDigit() } && w.length > 1
         }
         return kept.take(5).joinToString(" ").replaceFirstChar { it.titlecase(Locale.ROOT) }

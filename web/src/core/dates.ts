@@ -1,5 +1,7 @@
 // Dates are local calendar days as "YYYY-MM-DD"; months as "YYYY-MM". Firestore stores a
 // Timestamp at local midnight, the same as the Android app.
+import { locale, t } from './i18n'
+
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
@@ -45,20 +47,20 @@ export function addMonthsToDate(iso: string, n: number): string {
 }
 
 export function monthLabel(month: string): string {
-  return dateOf(firstDay(month)).toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+  return dateOf(firstDay(month)).toLocaleDateString(locale(), { month: 'long', year: 'numeric' })
 }
 
 export function shortMonthLabel(month: string): string {
-  return dateOf(firstDay(month)).toLocaleDateString(undefined, { month: 'short' })
+  return dateOf(firstDay(month)).toLocaleDateString(locale(), { month: 'short' })
 }
 
 export function fullLabel(iso: string): string {
-  return dateOf(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+  return dateOf(iso).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })
 }
 
 export function friendlyLabel(iso: string): string {
   const days = Math.round((dateOf(todayIso()).getTime() - dateOf(iso).getTime()) / 86_400_000)
-  if (days === 0) return 'Today'
-  if (days === 1) return 'Yesterday'
-  return dateOf(iso).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })
+  if (days === 0) return t('Today')
+  if (days === 1) return t('Yesterday')
+  return dateOf(iso).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })
 }

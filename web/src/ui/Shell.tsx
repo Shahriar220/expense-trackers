@@ -5,12 +5,13 @@ import { ASSISTANT_NAME } from '../core/assistantBriefing'
 import { canAddAnything } from '../core/models'
 import { useApp } from '../state/app'
 import { AppLogo } from './components/ui'
+import { msg, t } from '../core/i18n'
 
 const TABS = [
-  { path: '/', label: 'Home', icon: House },
-  { path: '/activity', label: 'Activity', icon: Receipt },
-  { path: '/insights', label: 'Insights', icon: ChartPie },
-  { path: '/more', label: 'More', icon: Settings },
+  { path: '/', label: msg('Home'), icon: House },
+  { path: '/activity', label: msg('Activity'), icon: Receipt },
+  { path: '/insights', label: msg('Insights'), icon: ChartPie },
+  { path: '/more', label: msg('More'), icon: Settings },
 ]
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -22,35 +23,35 @@ export function Shell({ children }: { children: ReactNode }) {
   const editing = pathname === '/add' || pathname === '/assistant' || pathname.startsWith('/tx/')
   const active = (p: string) => (p === '/' ? pathname === '/' : pathname.startsWith(p))
   // The wide-screen sidebar has room for more than the phone tab bar.
-  const tasksTab = { path: '/tasks', label: 'Tasks', icon: ListChecks }
+  const tasksTab = { path: '/tasks', label: msg('Tasks'), icon: ListChecks }
   const assistantTab = { path: '/assistant', label: ASSISTANT_NAME, icon: Sparkles }
-  const side = [...TABS.slice(0, 3), assistantTab, tasksTab, ...(book?.splitMode ? [{ path: '/balances', label: 'Balances', icon: Scale }] : []), TABS[3]]
+  const side = [...TABS.slice(0, 3), assistantTab, tasksTab, ...(book?.splitMode ? [{ path: '/balances', label: msg('Balances'), icon: Scale }] : []), TABS[3]]
 
   return (
     <div className="shell">
-      <nav className="sidebar" aria-label="Main">
-        <div className="brand"><AppLogo size={34} />Expense Tracker</div>
+      <nav className="sidebar" aria-label={t('Main')}>
+        <div className="brand"><AppLogo size={34} />{t('Expense Tracker')}</div>
         <button className="btn gradient add-cta" onClick={() => nav('/add')} disabled={!canAdd}
-          title={canAdd ? 'Add a transaction (N)' : book ? "Your role can't add entries" : 'Create a book first'}>
-          <Plus size={20} />Add transaction
+          title={canAdd ? t('Add a transaction (N)') : book ? t("Your role can't add entries") : t('Create a book first')}>
+          <Plus size={20} />{t('Add transaction')}
         </button>
-        {side.map((t) => (
-          <button key={t.path} className={`nav-item${active(t.path) ? ' active' : ''}`} onClick={() => nav(t.path)} aria-current={active(t.path) ? 'page' : undefined}>
-            <t.icon size={20} />{t.label}
+        {side.map((tab) => (
+          <button key={tab.path} className={`nav-item${active(tab.path) ? ' active' : ''}`} onClick={() => nav(tab.path)} aria-current={active(tab.path) ? 'page' : undefined}>
+            <tab.icon size={20} />{t(tab.label)}
           </button>
         ))}
-        <div className="sidebar-foot">Syncs live with the Android app.</div>
+        <div className="sidebar-foot">{t('Syncs live with the Android app.')}</div>
       </nav>
 
       <main className="main">{children}</main>
 
-      {!editing && <nav className="bottombar" aria-label="Main">
-        {TABS.slice(0, 2).map((t) => <Tab key={t.path} {...t} on={active(t.path)} onClick={() => nav(t.path)} />)}
+      {!editing && <nav className="bottombar" aria-label={t('Main')}>
+        {TABS.slice(0, 2).map((tab) => <Tab key={tab.path} {...tab} on={active(tab.path)} onClick={() => nav(tab.path)} />)}
         <div className="fab-slot">
-          <button className="fab" onClick={() => nav('/add')} disabled={!canAdd} aria-label="Add transaction"><Plus size={30} strokeWidth={2.6} /></button>
-          Add
+          <button className="fab" onClick={() => nav('/add')} disabled={!canAdd} aria-label={t('Add transaction')}><Plus size={30} strokeWidth={2.6} /></button>
+          {t('Add')}
         </div>
-        {TABS.slice(2).map((t) => <Tab key={t.path} {...t} on={active(t.path)} onClick={() => nav(t.path)} />)}
+        {TABS.slice(2).map((tab) => <Tab key={tab.path} {...tab} on={active(tab.path)} onClick={() => nav(tab.path)} />)}
       </nav>}
     </div>
   )
@@ -59,7 +60,7 @@ export function Shell({ children }: { children: ReactNode }) {
 function Tab({ label, icon: Icon, on, onClick }: { label: string; icon: typeof House; on: boolean; onClick: () => void }) {
   return (
     <button className={`tab${on ? ' active' : ''}`} onClick={onClick} aria-current={on ? 'page' : undefined}>
-      <span className="pill"><Icon size={22} /></span>{label}
+      <span className="pill"><Icon size={22} /></span>{t(label)}
     </button>
   )
 }

@@ -79,11 +79,15 @@ import com.example.expensecalculator.notifications.NotificationHelper
 import com.example.expensecalculator.ui.MainViewModel
 import com.example.expensecalculator.ui.components.AppCard
 import com.example.expensecalculator.ui.components.Avatar
+import com.example.expensecalculator.ui.components.LanguagePicker
 import com.example.expensecalculator.ui.components.SectionTitle
 import com.example.expensecalculator.ui.theme.AppPalette
 import com.example.expensecalculator.security.AppLock
 import com.example.expensecalculator.security.findFragmentActivity
 import androidx.compose.material.icons.filled.Fingerprint
+import com.example.expensecalculator.util.formatTime
+import com.example.expensecalculator.util.tr
+import com.example.expensecalculator.util.trn
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,25 +112,25 @@ fun SettingsScreen(
         var name by remember { mutableStateOf(user?.displayNameOrEmail ?: "") }
         AlertDialog(
             onDismissRequest = { editName = false },
-            title = { Text("Your name") },
-            text = { OutlinedTextField(name, { name = it }, singleLine = true, supportingText = { Text("Shown to people you share books with") }) },
-            confirmButton = { Button(onClick = { vm.updateName(name); editName = false }, enabled = name.isNotBlank()) { Text("Save") } },
-            dismissButton = { TextButton(onClick = { editName = false }) { Text("Cancel") } },
+            title = { Text(tr("Your name")) },
+            text = { OutlinedTextField(name, { name = it }, singleLine = true, supportingText = { Text(tr("Shown to people you share books with.")) }) },
+            confirmButton = { Button(onClick = { vm.updateName(name); editName = false }, enabled = name.isNotBlank()) { Text(tr("Save")) } },
+            dismissButton = { TextButton(onClick = { editName = false }) { Text(tr("Cancel")) } },
         )
     }
     if (confirmSignOut) {
         AlertDialog(
             onDismissRequest = { confirmSignOut = false },
-            title = { Text("Sign out?") },
-            text = { Text("Your data stays safe in the cloud. Sign back in anytime.") },
-            confirmButton = { TextButton(onClick = { vm.signOut(context); confirmSignOut = false }) { Text("Sign out") } },
-            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
+            title = { Text(tr("Sign out?")) },
+            text = { Text(tr("Your data stays safe in the cloud. Sign back in anytime.")) },
+            confirmButton = { TextButton(onClick = { vm.signOut(context); confirmSignOut = false }) { Text(tr("Sign out")) } },
+            dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text(tr("Cancel")) } },
         )
     }
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("More") },
+            title = { Text(tr("More")) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 96.dp)) {
@@ -139,7 +143,7 @@ fun SettingsScreen(
                             Text(user?.displayNameOrEmail ?: "", style = MaterialTheme.typography.titleMedium)
                             Text(user?.email ?: "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
-                        IconButton(onClick = { editName = true }) { Icon(Icons.Filled.Edit, "Edit name") }
+                        IconButton(onClick = { editName = true }) { Icon(Icons.Filled.Edit, tr("Edit name")) }
                     }
                 }
             }
@@ -148,79 +152,87 @@ fun SettingsScreen(
                     SectionTitle("${b.emoji} ${b.name}")
                     AppCard(padding = PaddingValues(vertical = 4.dp)) {
                         Column {
-                            NavRow(Icons.Filled.AutoAwesome, ASSISTANT_NAME, "Ask about your spending, or add entries in plain words", onAssistant)
-                            NavRow(Icons.Filled.TaskAlt, "Tasks", "Shared to-dos with due dates and owners", onTasks)
-                            NavRow(Icons.Filled.Group, "Share & members", "${b.memberIds.size} member(s) · invite code ${b.inviteCode}", onShare)
-                            NavRow(Icons.Filled.Savings, "Budgets", "Monthly and per-category limits", onBudgets)
-                            NavRow(Icons.Filled.Autorenew, "Recurring", "Rent, bills, salary, subscriptions", onRecurring)
-                            NavRow(Icons.Filled.Category, "Categories", "Create your own categories", onCategories)
-                            NavRow(Icons.Filled.FileDownload, "Export all to CSV", "Share to Gmail, Drive, Sheets…") { vm.exportCsv(context, true) }
+                            NavRow(Icons.Filled.AutoAwesome, ASSISTANT_NAME, tr("Ask about spending, or add entries in plain words"), onAssistant)
+                            NavRow(Icons.Filled.TaskAlt, tr("Tasks"), tr("Shared to-dos with due dates and owners"), onTasks)
+                            NavRow(Icons.Filled.Group, tr("Share & members"), trn("{0} member · roles and invites", "{0} members · roles and invites", b.memberIds.size), onShare)
+                            NavRow(Icons.Filled.Savings, tr("Budgets"), tr("Monthly and per-category limits"), onBudgets)
+                            NavRow(Icons.Filled.Autorenew, tr("Recurring"), tr("Rent, bills, salary, subscriptions"), onRecurring)
+                            NavRow(Icons.Filled.Category, tr("Categories"), tr("Create your own categories"), onCategories)
+                            NavRow(Icons.Filled.FileDownload, tr("Export all to CSV"), tr("Share to Gmail, Drive, Sheets…")) { vm.exportCsv(context, true) }
                         }
                     }
                 }
             }
             item {
-                SectionTitle("Notifications")
+                SectionTitle(tr("Notifications"))
                 AppCard(padding = PaddingValues(vertical = 4.dp)) {
                     Column {
                         if (!NotificationHelper.canPost(context) && Build.VERSION.SDK_INT >= 33) {
-                            NavRow(Icons.Filled.NotificationsActive, "Notifications are off", "Tap to allow them in system settings") {
+                            NavRow(Icons.Filled.NotificationsActive, tr("Notifications are off"), tr("Tap to allow them in system settings")) {
                                 context.startActivity(
                                     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                                 )
                             }
                         }
-                        ToggleRow("When others add transactions", "Know when your partner spends", settings.notifyNewTransactions, vm::setNotifyNew)
-                        ToggleRow("Budget alerts", "At 80% and 100% of a budget", settings.notifyBudget, vm::setNotifyBudget)
-                        ToggleRow("Recurring added", "When a bill is added automatically", settings.notifyRecurring, vm::setNotifyRecurring)
+                        ToggleRow(tr("When others add transactions"), tr("Know when your partner spends"), settings.notifyNewTransactions, vm::setNotifyNew)
+                        ToggleRow(tr("Budget alerts"), tr("At 80% and 100% of a budget"), settings.notifyBudget, vm::setNotifyBudget)
+                        ToggleRow(tr("Recurring added"), tr("When a bill is added automatically"), settings.notifyRecurring, vm::setNotifyRecurring)
                         ToggleRow(
-                            "Daily reminder",
-                            "At %02d:%02d if you haven't logged anything".format(settings.reminderHour, settings.reminderMinute),
+                            tr("Daily reminder"),
+                            tr("At {0} if you haven't logged anything", formatTime(settings.reminderHour, settings.reminderMinute)),
                             settings.dailyReminder,
                             onChange = { vm.setDailyReminder(it, settings.reminderHour, settings.reminderMinute) },
                         )
                         if (settings.dailyReminder) {
-                            NavRow(Icons.Filled.Schedule, "Reminder time", "%02d:%02d".format(settings.reminderHour, settings.reminderMinute)) {
+                            NavRow(Icons.Filled.Schedule, tr("Reminder time"), formatTime(settings.reminderHour, settings.reminderMinute)) {
                                 TimePickerDialog(context, { _, h, m -> vm.setDailyReminder(true, h, m) },
                                     settings.reminderHour, settings.reminderMinute, false).show()
                             }
                         }
                         HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
                         ToggleRow(
-                            "Instant push (Cloud Functions)",
-                            "Turn on only after deploying the functions/ folder. Otherwise the app checks every ~15 minutes.",
+                            tr("Instant push (Cloud Functions)"),
+                            tr("Turn on only after deploying the functions/ folder. Otherwise the app checks every ~15 minutes."),
                             settings.serverPush, vm::setServerPush, Icons.Filled.CloudSync,
                         )
                     }
                 }
             }
             item {
-                SectionTitle("Security")
+                SectionTitle(tr("Security"))
                 SecurityCard(settings.appLock, settings.lockAfterSeconds, vm)
             }
             item {
-                SectionTitle("Appearance")
+                SectionTitle(tr("Language"))
+                AppCard { LanguagePicker() }
+            }
+            item {
+                SectionTitle(tr("Appearance"))
                 AppCard {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.Palette, null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(12.dp))
-                            Text("Theme", style = MaterialTheme.typography.titleSmall)
+                            Text(tr("Theme"), style = MaterialTheme.typography.titleSmall)
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             ThemeMode.entries.forEach { m ->
-                                FilterChip(settings.themeMode == m, { vm.setTheme(m) }, { Text(m.name.lowercase().replaceFirstChar { it.uppercase() }) })
+                                FilterChip(settings.themeMode == m, { vm.setTheme(m) }, { Text(when (m) {
+                                    ThemeMode.SYSTEM -> tr("System")
+                                    ThemeMode.LIGHT -> tr("Light")
+                                    ThemeMode.DARK -> tr("Dark")
+                                }) })
                             }
                         }
                         Spacer(Modifier.height(4.dp))
-                        Text("Color palette", style = MaterialTheme.typography.titleSmall)
+                        Text(tr("Color palette"), style = MaterialTheme.typography.titleSmall)
                         PalettePicker(
                             selected = if (settings.dynamicColor) null else AppPalette.from(settings.palette),
                             onSelect = { vm.setPalette(it.name) },
                         )
                         if (Build.VERSION.SDK_INT >= 31) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Use wallpaper colors instead", Modifier.weight(1f))
+                                Text(tr("Use wallpaper colors instead"), Modifier.weight(1f))
                                 Switch(settings.dynamicColor, vm::setDynamicColor)
                             }
                         }
@@ -230,10 +242,10 @@ fun SettingsScreen(
             item {
                 Spacer(Modifier.height(16.dp))
                 AppCard(padding = PaddingValues(vertical = 4.dp)) {
-                    NavRow(Icons.AutoMirrored.Filled.Logout, "Sign out", null) { confirmSignOut = true }
+                    NavRow(Icons.AutoMirrored.Filled.Logout, tr("Sign out"), null) { confirmSignOut = true }
                 }
                 Text(
-                    "Expense Tracker 1.0 · data synced with Firebase",
+                    tr("Expense Tracker 1.0 · data synced with Firebase"),
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
                 )
@@ -310,13 +322,13 @@ private fun SecurityCard(enabled: Boolean, lockAfter: Int, vm: MainViewModel) {
         when (AppLock.availability(context)) {
             AppLock.Availability.READY -> AppLock.prompt(
                 activity,
-                if (on) "Turn on fingerprint lock" else "Turn off fingerprint lock",
-                "Confirm it's you",
+                if (on) tr("Turn on fingerprint lock") else tr("Turn off fingerprint lock"),
+                tr("Confirm it's you"),
                 onSuccess = { vm.setAppLock(on) },
                 onError = { problem = it },
             )
             AppLock.Availability.NOT_ENROLLED, AppLock.Availability.NO_HARDWARE, AppLock.Availability.UNAVAILABLE ->
-                if (on) problem = "Set up a fingerprint or screen lock in your phone's Settings first."
+                if (on) problem = tr("Set up a fingerprint or screen lock in your phone's Settings first.")
                 else vm.setAppLock(false)
         }
     }
@@ -324,9 +336,9 @@ private fun SecurityCard(enabled: Boolean, lockAfter: Int, vm: MainViewModel) {
     AppCard(padding = PaddingValues(vertical = 4.dp)) {
         Column {
             ToggleRow(
-                if (hasFingerprint) "Fingerprint lock" else "App lock",
-                if (hasFingerprint) "Ask for your fingerprint when opening the app (phone PIN works too)"
-                else "Ask for your phone's PIN when opening the app",
+                if (hasFingerprint) tr("Fingerprint lock") else tr("App lock"),
+                if (hasFingerprint) tr("Ask for your fingerprint when opening the app (phone PIN works too)")
+                else tr("Ask for your phone's PIN when opening the app"),
                 enabled, onChange = ::toggle, icon = Icons.Filled.Fingerprint,
             )
             problem?.let {
@@ -334,7 +346,7 @@ private fun SecurityCard(enabled: Boolean, lockAfter: Int, vm: MainViewModel) {
                     modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp))
             }
             if (enabled) {
-                Text("Lock again after leaving the app", style = MaterialTheme.typography.labelLarge,
+                Text(tr("Lock again after leaving the app"), style = MaterialTheme.typography.labelLarge,
                     modifier = Modifier.padding(start = 20.dp, top = 4.dp))
                 // Equal-width segments so all four options always fit, even on small phones.
                 Row(
@@ -342,7 +354,7 @@ private fun SecurityCard(enabled: Boolean, lockAfter: Int, vm: MainViewModel) {
                         .clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
                         .padding(3.dp),
                 ) {
-                    listOf(0 to "Instantly", 30 to "30 sec", 60 to "1 min", 300 to "5 min").forEach { (sec, label) ->
+                    listOf(0 to tr("Instantly"), 30 to tr("30 sec"), 60 to tr("1 min"), 300 to tr("5 min")).forEach { (sec, label) ->
                         val sel = lockAfter == sec
                         val bg by animateColorAsState(
                             if (sel) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant, label = "lockSeg",

@@ -1,6 +1,7 @@
 package com.example.expensecalculator
 
 import android.Manifest
+import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
@@ -46,12 +47,20 @@ import com.example.expensecalculator.ui.auth.LoginScreen
 import com.example.expensecalculator.ui.navigation.AppNav
 import com.example.expensecalculator.ui.theme.AppPalette
 import com.example.expensecalculator.ui.theme.ExpenseCalculatorTheme
+import com.example.expensecalculator.util.Language
 import kotlin.getValue
 
 class MainActivity : FragmentActivity() {
 
     private val vm: MainViewModel by viewModels()
     private var openAdd by mutableStateOf(false)
+
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(base)
+        // Here rather than in onCreate: the phone's own language may have changed since the last screen.
+        Language.apply(base)
+        Language.configure(this)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Logo launch screen; stays up until settings and the first data are ready

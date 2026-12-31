@@ -4,22 +4,27 @@ import com.google.firebase.firestore.DocumentSnapshot
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
+import com.example.expensecalculator.util.tr
 
 /** Where a task is on the board. */
-enum class TaskStatus(val key: String, val label: String) {
+enum class TaskStatus(val key: String, private val english: String) {
     TODO("todo", "To do"),
     DOING("doing", "In progress"),
     DONE("done", "Done");
+
+    val label: String get() = tr(english)
 
     companion object {
         fun from(key: String?) = entries.firstOrNull { it.key == key } ?: TODO
     }
 }
 
-enum class TaskPriority(val key: String, val label: String) {
+enum class TaskPriority(val key: String, private val english: String) {
     LOW("low", "Low"),
     MEDIUM("medium", "Medium"),
     HIGH("high", "High");
+
+    val label: String get() = tr(english)
 
     companion object {
         fun from(key: String?) = entries.firstOrNull { it.key == key } ?: MEDIUM
@@ -83,8 +88,10 @@ data class WorkTask(
 }
 
 /** Which tasks to show by status. OPEN is "To do" and "In progress" together. */
-enum class StatusFilter(val label: String) {
+enum class StatusFilter(private val english: String) {
     OPEN("Open"), TODO("To do"), DOING("In progress"), DONE("Done"), ALL("All");
+
+    val label: String get() = tr(english)
 
     fun matches(s: TaskStatus) = when (this) {
         OPEN -> s != TaskStatus.DONE
@@ -96,7 +103,7 @@ enum class StatusFilter(val label: String) {
 }
 
 /** Date filters, all on the due date. */
-enum class DueFilter(val label: String) {
+enum class DueFilter(private val english: String) {
     ANY("Any date"),
     OVERDUE("Overdue"),
     TODAY("Today"),
@@ -106,7 +113,9 @@ enum class DueFilter(val label: String) {
     THIS_MONTH("This month"),
     NO_DATE("No date"),
     /** Between [TaskFilter.from] and [TaskFilter.to], both included. */
-    RANGE("Pick dates"),
+    RANGE("Pick dates");
+
+    val label: String get() = tr(english)
 }
 
 /** Assignee filter values besides a member's uid. */
@@ -125,14 +134,16 @@ data class TaskFilter(
 }
 
 /** The headings the list is grouped under. */
-enum class TaskSection(val label: String) {
+enum class TaskSection(private val english: String) {
     OVERDUE("Overdue"),
     TODAY("Today"),
     TOMORROW("Tomorrow"),
     THIS_WEEK("Later this week"),
     LATER("Later"),
     NO_DATE("No due date"),
-    DONE("Done"),
+    DONE("Done");
+
+    val label: String get() = tr(english)
 }
 
 /** Filtering, sorting and grouping. Plain functions of their inputs, so they are easy to test. */
@@ -229,9 +240,9 @@ fun formatMinutes(minutes: Int): String {
     val h = minutes / 60
     val m = minutes % 60
     return when {
-        h == 0 -> "${m}m"
-        m == 0 -> "${h}h"
-        else -> "${h}h ${m}m"
+        h == 0 -> tr("{0}m", m)
+        m == 0 -> tr("{0}h", h)
+        else -> tr("{0}h {1}m", h, m)
     }
 }
 

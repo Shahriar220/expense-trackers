@@ -85,6 +85,7 @@ import androidx.compose.ui.platform.LocalDensity
 import com.example.expensecalculator.util.formatMoney
 import com.example.expensecalculator.util.label
 import java.time.YearMonth
+import com.example.expensecalculator.util.tr
 
 @Composable
 fun HomeScreen(
@@ -115,12 +116,12 @@ fun HomeScreen(
         books.orEmpty(), book?.id, vm::selectBook, { showCreate = true }, { showJoin = true }, { showSwitcher = false },
         myUid = user?.uid, invites = invites, onAcceptInvite = vm::acceptInvite,
     )
-    if (showCreate) BookEditorDialog("New book", showType = true, showInvites = true, onConfirm = vm::createBook, onDismiss = { showCreate = false })
+    if (showCreate) BookEditorDialog(tr("New book"), showType = true, showInvites = true, onConfirm = vm::createBook, onDismiss = { showCreate = false })
     if (showJoin) JoinBookDialog(onJoin = { vm.joinWithCode(it) }, onDismiss = { showJoin = false })
 
     val b = book
     if (b == null && books == null && invites.isEmpty()) {
-        AppLogoLoader("Loading your books…")
+        AppLogoLoader(tr("Loading your books…"))
         return
     }
     if (b == null) {
@@ -133,13 +134,13 @@ fun HomeScreen(
                 LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 24.dp))
             } else {
                 EmptyState(
-                    Icons.Filled.MenuBook, "Create your first book",
-                    "A book is a shared expense sheet. Make one for your household and invite your partner, or join one with a code.",
+                    Icons.Filled.MenuBook, tr("Create your first book"),
+                    tr("A book is a shared expense sheet. Make one for your household and invite your partner, or join one with a code."),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Button(onClick = { showCreate = true }) { Text("Create a book") }
+                        Button(onClick = { showCreate = true }) { Text(tr("Create a book")) }
                         Spacer(Modifier.height(8.dp))
-                        OutlinedButton(onClick = { showJoin = true }) { Text("Join with invite code") }
+                        OutlinedButton(onClick = { showJoin = true }) { Text(tr("Join with invite code")) }
                     }
                 }
             }
@@ -195,9 +196,9 @@ fun HomeScreen(
                             Icon(Icons.Filled.PersonAdd, null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("Share this book", style = MaterialTheme.typography.titleSmall)
+                                Text(tr("Share this book"), style = MaterialTheme.typography.titleSmall)
                                 Text(
-                                    "Invite your spouse or family — expenses sync to everyone instantly.",
+                                    tr("Invite your spouse or family — expenses sync to everyone instantly."),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -215,10 +216,10 @@ fun HomeScreen(
         if (txs.isNotEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
-                    SectionTitle("Daily spending") {
+                    SectionTitle(tr("Daily spending")) {
                         projected?.let {
                             Text(
-                                "On track for ${formatMoney(it, b.currency)}",
+                                tr("On track for {0}", formatMoney(it, b.currency)),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -233,8 +234,8 @@ fun HomeScreen(
         if (topCats.isNotEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 16.dp)) {
-                    SectionTitle("Top categories") {
-                        TextButton(onClick = onBudgets) { Text("Budgets") }
+                    SectionTitle(tr("Top categories")) {
+                        TextButton(onClick = onBudgets) { Text(tr("Budgets")) }
                     }
                     AppCard {
                         Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -245,7 +246,7 @@ fun HomeScreen(
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
                                         Row {
-                                            Text(ct.category.name, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                                            Text(ct.category.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                                             Text(formatMoney(ct.amount, b.currency), style = MaterialTheme.typography.titleSmall)
                                         }
                                         Spacer(Modifier.height(6.dp))
@@ -270,15 +271,15 @@ fun HomeScreen(
         }
         item {
             SectionTitle(
-                "Recent", Modifier.padding(horizontal = 16.dp),
-            ) { if (txs.isNotEmpty()) TextButton(onClick = onSeeAll) { Text("See all") } }
+                tr("Recent"), Modifier.padding(horizontal = 16.dp),
+            ) { if (txs.isNotEmpty()) TextButton(onClick = onSeeAll) { Text(tr("See all")) } }
         }
         if (txs.isEmpty()) {
             item {
                 EmptyState(
-                    Icons.AutoMirrored.Filled.ReceiptLong, "No transactions in ${month.label()}",
-                    "Tap + to add your first expense. Everyone in this book will see it.",
-                ) { Button(onClick = onAdd) { Text("Add expense") } }
+                    Icons.AutoMirrored.Filled.ReceiptLong, tr("No transactions in {0}", month.label()),
+                    tr("Tap + to add your first expense. Everyone in this book will see it."),
+                ) { Button(onClick = onAdd) { Text(tr("Add expense")) } }
             }
         } else {
             item {
@@ -300,8 +301,8 @@ fun HomeScreen(
         onClick = onAssistant,
         expanded = atTop,
         icon = { Icon(Icons.Filled.AutoAwesome, null) },
-        text = { Text("Ask $ASSISTANT_NAME") },
-        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).semantics { contentDescription = "Ask $ASSISTANT_NAME" },
+        text = { Text(tr("Ask {0}", ASSISTANT_NAME)) },
+        modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp).semantics { contentDescription = tr("Ask {0}", ASSISTANT_NAME) },
     )
     }
 }
@@ -330,7 +331,7 @@ private fun Hero(
                         style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, false),
                     )
-                    Icon(Icons.Filled.KeyboardArrowDown, "Switch book", tint = Color.White)
+                    Icon(Icons.Filled.KeyboardArrowDown, tr("Switch book"), tint = Color.White)
                 }
                 Row(Modifier.clickable(onClick = onShare), verticalAlignment = Alignment.CenterVertically) {
                     book.memberIds.take(3).forEachIndexed { i, uid ->
@@ -339,7 +340,7 @@ private fun Hero(
                         }
                     }
                     IconButton(onClick = onShare, modifier = Modifier.offset(x = (-8 * (book.memberIds.take(3).size - 1)).dp)) {
-                        Icon(Icons.Filled.PersonAdd, "Share", tint = Color.White)
+                        Icon(Icons.Filled.PersonAdd, tr("Share"), tint = Color.White)
                     }
                 }
             }
@@ -357,20 +358,20 @@ private fun Hero(
                 }
             }
             Spacer(Modifier.height(4.dp))
-            Text("Balance", color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge)
+            Text(tr("Balance"), color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelLarge)
             AnimatedMoney(balance, book.currency, MaterialTheme.typography.displaySmall, Color.White)
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                HeroStat(Icons.Filled.ArrowDownward, "Income", income, book.currency, Modifier.weight(1f))
-                HeroStat(Icons.Filled.ArrowUpward, "Spent", expense, book.currency, Modifier.weight(1f))
+                HeroStat(Icons.Filled.ArrowDownward, tr("Income"), income, book.currency, Modifier.weight(1f))
+                HeroStat(Icons.Filled.ArrowUpward, tr("Spent"), expense, book.currency, Modifier.weight(1f))
             }
             if (budget > 0) {
                 Spacer(Modifier.height(16.dp))
                 Row {
-                    Text("Budget ${(ratio * 100).toInt()}% used", color = Color.White, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
+                    Text(tr("Budget {0}% used", (ratio * 100).toInt()), color = Color.White, style = MaterialTheme.typography.labelMedium, modifier = Modifier.weight(1f))
                     Text(
-                        if (expense <= budget) "${formatMoney(budget - expense, book.currency)} left"
-                        else "${formatMoney(expense - budget, book.currency)} over",
+                        if (expense <= budget) tr("{0} left", formatMoney(budget - expense, book.currency))
+                        else tr("{0} over", formatMoney(expense - budget, book.currency)),
                         color = Color.White, style = MaterialTheme.typography.labelMedium,
                     )
                 }
@@ -416,21 +417,21 @@ private fun TasksSummaryCard(tasks: List<com.example.expensecalculator.data.Work
             Icon(Icons.Filled.TaskAlt, null, tint = cs.primary)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Tasks", style = MaterialTheme.typography.titleSmall)
+                Text(tr("Tasks"), style = MaterialTheme.typography.titleSmall)
                 Text(
                     when {
-                        tasks.isEmpty() -> "Plan to-dos with everyone in this book"
-                        c.open == 0 -> "All done"
+                        tasks.isEmpty() -> tr("Plan to-dos with everyone in this book")
+                        c.open == 0 -> tr("All done")
                         else -> buildList {
-                            add("${c.open} open")
-                            if (c.dueToday > 0) add("${c.dueToday} due today")
+                            add(tr("{0} open", c.open))
+                            if (c.dueToday > 0) add(tr("{0} due today", c.dueToday))
                         }.joinToString(" · ")
                     },
                     style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
                 )
             }
             if (c.overdue > 0) Text(
-                "${c.overdue} overdue", style = MaterialTheme.typography.labelMedium, color = cs.error,
+                tr("{0} overdue", c.overdue), style = MaterialTheme.typography.labelMedium, color = cs.error,
             )
         }
     }

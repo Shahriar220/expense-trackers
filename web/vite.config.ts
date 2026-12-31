@@ -3,7 +3,8 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
-  server: { port: 5173, strictPort: true },
+  // The translations in ../i18n are shared with the Android app.
+  server: { port: 5173, strictPort: true, fs: { allow: ['..'] } },
   build: {
     chunkSizeWarningLimit: 800,
     rollupOptions: {

@@ -5,6 +5,7 @@ import com.google.firebase.firestore.DocumentSnapshot
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import com.example.expensecalculator.util.tr
 
 enum class TxType(val key: String) {
     EXPENSE("expense"), INCOME("income"),
@@ -17,11 +18,13 @@ enum class TxType(val key: String) {
     }
 }
 
-enum class Frequency(val key: String, val label: String) {
+enum class Frequency(val key: String, private val english: String) {
     DAILY("daily", "Daily"),
     WEEKLY("weekly", "Weekly"),
     MONTHLY("monthly", "Monthly"),
     YEARLY("yearly", "Yearly");
+
+    val label: String get() = tr(english)
 
     fun next(date: LocalDate): LocalDate = when (this) {
         DAILY -> date.plusDays(1)
@@ -36,13 +39,15 @@ enum class Frequency(val key: String, val label: String) {
 }
 
 /** How an expense is divided in a split book. */
-enum class SplitType(val key: String, val label: String) {
+enum class SplitType(val key: String, private val english: String) {
     /** Divided equally among the selected people (splits = id -> 1.0). */
     EQUAL("equal", "Equally"),
     /** Each person's exact amount (splits = id -> amount). */
     EXACT("exact", "Exact amounts"),
     /** Proportional to shares, e.g. 2 nights vs 1 night (splits = id -> shares). */
     SHARES("shares", "By shares");
+
+    val label: String get() = tr(english)
 
     companion object {
         fun from(key: String?) = entries.firstOrNull { it.key == key } ?: EQUAL
@@ -135,7 +140,7 @@ data class Book(
     fun category(id: String?): Category =
         categories.firstOrNull { it.id == id } ?: DefaultCategories.other
 
-    fun memberName(uid: String?): String = members[uid]?.name ?: guests[uid] ?: "Someone"
+    fun memberName(uid: String?): String = members[uid]?.name ?: guests[uid] ?: tr("Someone")
 
     companion object {
         @Suppress("UNCHECKED_CAST")
@@ -145,7 +150,7 @@ data class Book(
             val rawCustom = doc.get("customCategories") as? List<Map<String, Any?>> ?: emptyList()
             return Book(
                 id = doc.id,
-                name = doc.getString("name") ?: "Untitled",
+                name = doc.getString("name") ?: tr("Untitled"),
                 emoji = doc.getString("emoji") ?: "💰",
                 currency = doc.getString("currency") ?: "USD",
                 ownerId = doc.getString("ownerId") ?: "",
@@ -153,7 +158,7 @@ data class Book(
                 members = rawMembers.mapValues { (uid, m) ->
                     Member(
                         uid = uid,
-                        name = m["name"] as? String ?: "Member",
+                        name = m["name"] as? String ?: tr("Member"),
                         email = m["email"] as? String ?: "",
                         photoUrl = m["photoUrl"] as? String,
                     )

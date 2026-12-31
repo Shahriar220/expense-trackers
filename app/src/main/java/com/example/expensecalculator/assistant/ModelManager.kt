@@ -17,6 +17,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
+import com.example.expensecalculator.util.formatDecimal
+import com.example.expensecalculator.util.localDigits
+import com.example.expensecalculator.util.msg
+import com.example.expensecalculator.util.tr
 
 /**
  * A model the assistant can download. Files are pinned to a revision and checked by SHA-256.
@@ -24,6 +28,7 @@ import java.security.MessageDigest
  */
 enum class AssistantModel(
     val label: String,
+    /** English; translated where it is shown. */
     val blurb: String,
     val fileName: String,
     val url: String,
@@ -33,13 +38,13 @@ enum class AssistantModel(
     val minRamGb: Int,
 ) {
     GEMMA_4_E2B(
-        "Gemma 4 E2B", "Google's on-device model. Better answers; needs a phone with 6 GB of memory or more.",
+        "Gemma 4 E2B", msg("Google's on-device model. Better answers; needs a phone with 6 GB of memory or more."),
         "gemma-4-E2B-it.litertlm",
         "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/0cf3bf1bda4b23e529296ca85ea8ba97807e027c/gemma-4-E2B-it.litertlm",
         2_588_147_712, "181938105e0eefd105961417e8da75903eacda102c4fce9ce90f50b97139a63c", 6,
     );
 
-    val sizeLabel: String get() = if (bytes >= 1_000_000_000) "%.1f GB".format(bytes / 1e9) else "${bytes / 1_000_000} MB"
+    val sizeLabel: String get() = if (bytes >= 1_000_000_000) tr("{0} GB", formatDecimal(bytes / 1e9, 1)) else tr("{0} MB", localDigits(bytes / 1_000_000))
 }
 
 sealed interface ModelState {
@@ -108,13 +113,13 @@ class ModelManager(private val context: Context, private val scope: CoroutineSco
     fun download(model: AssistantModel, allowMobileData: Boolean): String? {
         val needed = model.bytes + 200_000_000
         if (freeBytes() < needed) {
-            return "Not enough space: ${model.label} needs ${model.sizeLabel}, and the phone has ${"%.1f GB".format(freeBytes() / 1e9)} free."
+            return tr("Not enough space: {0} needs {1}, and the phone has {2} GB free.", model.label, model.sizeLabel, formatDecimal(freeBytes() / 1e9, 1))
         }
         cancel()
         dir.listFiles()?.forEach { it.delete() } // only one model at a time
         val request = DownloadManager.Request(Uri.parse(model.url))
-            .setTitle("$ASSISTANT_NAME model · ${model.label}")
-            .setDescription("${model.sizeLabel} · for the on-device assistant")
+            .setTitle(tr("{0} model · {1}", ASSISTANT_NAME, model.label))
+            .setDescription(tr("{0} · for the on-device assistant", model.sizeLabel))
             .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
             .setDestinationInExternalFilesDir(context, DIR, model.fileName)
             .setAllowedOverMetered(allowMobileData)
@@ -157,7 +162,7 @@ class ModelManager(private val context: Context, private val scope: CoroutineSco
                 }
                 if (row == null) {
                     prefs.edit { remove(KEY_DOWNLOAD) }
-                    _state.value = ModelState.Failed(model, "The download was cancelled.")
+                    _state.value = ModelState.Failed(model, tr("The download was cancelled."))
                     return@launch
                 }
                 val (status, done, reason) = row
@@ -195,7 +200,7 @@ class ModelManager(private val context: Context, private val scope: CoroutineSco
             } else {
                 file.delete()
                 prefs.edit { remove(KEY_MODEL) }
-                _state.value = ModelState.Failed(model, "The downloaded file was damaged. Please try again.")
+                _state.value = ModelState.Failed(model, tr("The downloaded file was damaged. Please try again."))
             }
         }
     }
@@ -214,9 +219,9 @@ class ModelManager(private val context: Context, private val scope: CoroutineSco
     }
 
     private fun failureText(reason: Int) = when (reason) {
-        DownloadManager.ERROR_INSUFFICIENT_SPACE -> "The phone ran out of space."
-        DownloadManager.ERROR_HTTP_DATA_ERROR, DownloadManager.ERROR_CANNOT_RESUME -> "The connection dropped. Please try again."
-        else -> "The download failed (code $reason). Please try again."
+        DownloadManager.ERROR_INSUFFICIENT_SPACE -> tr("The phone ran out of space.")
+        DownloadManager.ERROR_HTTP_DATA_ERROR, DownloadManager.ERROR_CANNOT_RESUME -> tr("The connection dropped. Please try again.")
+        else -> tr("The download failed (code {0}). Please try again.", reason)
     }
 
     private companion object {

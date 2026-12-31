@@ -1,4 +1,5 @@
 import { category, memberName, type Book, type Transaction } from './models'
+import { asciiDigits, localDigits, locale, ltr } from './i18n'
 
 export interface CurrencyOption { code: string; symbol: string; name: string }
 
@@ -21,21 +22,41 @@ export const CURRENCIES: CurrencyOption[] = [
 
 export const currencySymbol = (code: string) => CURRENCIES.find((c) => c.code === code)?.symbol ?? code
 
-const numberFormat = new Intl.NumberFormat(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })
-
-export function formatMoney(amount: number, currency: string): string {
-  return `${amount < 0 ? '-' : ''}${currencySymbol(currency)}${numberFormat.format(Math.abs(amount))}`
+const numberFormats = new Map<string, Intl.NumberFormat>()
+function numberFormat() {
+  const l = locale()
+  let f = numberFormats.get(l)
+  if (!f) numberFormats.set(l, f = new Intl.NumberFormat(l, { minimumFractionDigits: 0, maximumFractionDigits: 2 }))
+  return f
 }
+
+const money = (amount: number, currency: string) =>
+  `${amount < 0 ? '-' : ''}${currencySymbol(currency)}${numberFormat().format(Math.abs(amount))}`
+
+export const formatMoney = (amount: number, currency: string) => ltr(money(amount, currency))
+
+/** An amount with its own sign in front, "+৳500", kept together in right-to-left text. */
+export const signed = (sign: string, amount: number, currency: string) => ltr(sign + money(amount, currency))
 
 /** 12500 -> 12.5K, for chart axes. */
 export function formatCompact(amount: number): string {
   const a = Math.abs(amount)
   const s = a >= 1_000_000 ? `${(amount / 1_000_000).toFixed(1)}M` : a >= 1000 ? `${(amount / 1000).toFixed(1)}K` : amount.toFixed(0)
-  return s.replace('.0', '')
+  return localDigits(s.replace('.0', ''))
 }
 
+/**
+ * Digits of any script as 0-9, without thousands separators. A comma before the last one or two digits
+ * is a decimal comma, "12,50", as Spanish speakers write it: thousands always come in threes.
+ */
+export const plainNumber = (text: string) =>
+  asciiDigits(text).replace(/(^|[^\d.,])(\d+),(\d{1,2})(?![\d.,])/g, '$1$2.$3').replaceAll(',', '')
+
+/** What an amount box keeps of the typed text. */
+export const amountInput = (text: string) => asciiDigits(text).replace(/[^0-9.,]/g, '')
+
 export function parseAmount(text: string): number | null {
-  const v = Number(text.replaceAll(',', '').trim())
+  const v = Number(plainNumber(text).trim())
   return text.trim() !== '' && Number.isFinite(v) && v > 0 && v < 1e12 ? v : null
 }
 
@@ -56,7 +77,7 @@ export function initials(name: string): string {
 
 /** "120+35×2" -> 190. Same rules as the Android amount field: + - × ÷, no brackets, result > 0. */
 export function evaluate(raw: string): number | null {
-  const s = raw.replaceAll('×', '*').replaceAll('÷', '/').replaceAll(',', '').replace(/\s+/g, '')
+  const s = plainNumber(raw.replaceAll('×', '*').replaceAll('÷', '/')).replace(/\s+/g, '')
   if (!s) return null
   const tokens = s.match(/\d+(\.\d+)?|\.\d+|[+\-*/]/g) ?? []
   if (tokens.join('') !== s) return null

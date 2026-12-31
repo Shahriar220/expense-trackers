@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
 import java.security.SecureRandom
+import com.example.expensecalculator.util.tr
 
 /** Books are the shared "sheets". Members are listed in `memberIds`; everyone in it can read/write. */
 class BookRepository(private val db: FirebaseFirestore) {
@@ -133,7 +134,7 @@ class BookRepository(private val db: FirebaseFirestore) {
         val code = rawCode.trim().uppercase()
         val codeDoc = codes.document(code).get().await()
         val bookId = codeDoc.getString("bookId")
-            ?: throw IllegalArgumentException("That invite code doesn't exist. Check it and try again.")
+            ?: throw IllegalArgumentException(tr("That invite code doesn't exist. Check it and try again."))
         // The role comes from the code; rules check it matches, so nobody can pick their own.
         val access = (codeDoc.get("access") as? Map<*, *>) ?: Access.DEFAULT.toMap()
         books.document(bookId).update(

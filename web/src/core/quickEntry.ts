@@ -1,7 +1,10 @@
 // Mirrors app/.../assistant/Resolve.kt and QuickEntry.kt: turns "lunch 350 bkash yesterday", typed or
 // spoken, into a draft entry with plain rules. No AI model and no network. Keep the two in step.
-import { OTHER, INCOME_CATEGORIES, type Category } from './categories'
+import quickWords from '../../../i18n/quick-words.json'
+import { OTHER, INCOME_CATEGORIES, categoryName, type Category } from './categories'
 import { addDays, addMonths, dateOf, monthOf } from './dates'
+import { plainNumber } from './format'
+import { asciiDigits } from './i18n'
 import { PAYMENT_METHODS, categories, people, type Book, type TxType } from './models'
 
 /** A proposed entry. The user always confirms it in the normal Add form. */
@@ -47,19 +50,58 @@ const KEYWORDS: Record<string, string[]> = {
 
 const INCOME_WORDS = /\b(salary|income|received|receive|got paid|earned|earn|credited|refund|bonus|dividend|interest|freelance|invoice paid|sold)\b/
 
-/** Lower case, single spaces, and Bangla digits as ASCII digits. */
+/** Lower case, single spaces, and digits of any script as ASCII digits. */
 export const normalize = (text: string) =>
-  text.replace(/[০-৯]/g, (c) => String(c.charCodeAt(0) - 0x09e6)).toLowerCase().replace(/\s+/g, ' ').trim()
+  asciiDigits(text).toLowerCase().replace(/\s+/g, ' ').trim()
 
 /** \p{M} keeps Bangla vowel signs attached to their letters. */
 export const words = (text: string) => normalize(text).split(/[^\p{L}\p{M}\p{N}_]+/u).filter(Boolean)
+
+// ---------------------------------------------------------------- words in the app's other languages (i18n/quick-words.json)
+
+/**
+ * One spelling for words people write in several ways: no accents or Arabic vowel marks, one form of alef,
+ * ة as ه, and composed or decomposed Bangla and Hindi letters alike.
+ */
+export const fold = (text: string) => normalize(text).normalize('NFD').replace(/[\u0300-\u036f\u064b-\u0655\u0670\u0640\u200c\u200d]/g, '')
+  .replace(/[أإآٱ]/g, 'ا').replaceAll('ى', 'ي').replaceAll('ة', 'ه').normalize('NFC')
+
+const foldAll = (list: string[]) => list.map(fold)
+const TODAY = foldAll(quickWords.today), YESTERDAY = foldAll(quickWords.yesterday), DAY_BEFORE = foldAll(quickWords.dayBeforeYesterday)
+const INCOME = foldAll(quickWords.income), QUESTION = foldAll(quickWords.question)
+const THOUSAND = foldAll(quickWords.thousand), LAKH = foldAll(quickWords.lakh), CURRENCY = foldAll(quickWords.currency)
+const PAYMENTS = Object.entries(quickWords.payments).map(([method, keys]): [string, string[]] => [method, foldAll(keys)])
+const LOCAL_KEYWORDS: Record<string, string[]> =
+  Object.fromEntries(Object.entries(quickWords.categories).map(([id, keys]) => [id, foldAll(keys)]))
+
+const ARABIC_PREFIX = /^(?:وال|بال|لل|ال|ب|ل|و)(?=.{3})/
+const LATIN = /^[a-z]/
+
+/**
+ * How well a sentence contains a keyword: 2 for a phrase, 1 for the word itself, a half for the word with an
+ * ending ("বাজারে" for "বাজার") and 0 when it doesn't. `text` is folded, `ws` are its words.
+ */
+function matchWord(text: string, ws: string[], key: string): number {
+  if (key.includes(' ')) return ` ${text} `.includes(` ${key} `) ? 2 : 0
+  let best = 0
+  for (const w of ws) {
+    if (w === key || w.replace(ARABIC_PREFIX, '') === key) return 1
+    const extra = w.length - key.length
+    if (key.length >= 3 && extra > 0 && w.startsWith(key) && (LATIN.test(key) ? /^e?s$/.test(w.slice(key.length)) : extra <= 3)) best = 0.5
+  }
+  return best
+}
+const says = (text: string, keys: string[]) => {
+  const f = fold(text), ws = words(f)
+  return keys.some((k) => matchWord(f, ws, k) >= 1)
+}
 
 /** Finds a category by id, name or keyword, limited to the type's categories when given. */
 export function category(book: Book, phrase: string | null | undefined, type?: TxType | null): Category | null {
   if (!phrase?.trim()) return null
   const p = normalize(phrase)
   const pool = categories(book).filter((c) => !type || type === 'settlement' || c.forIncome === (type === 'income'))
-  const named = pool.find((c) => c.id === p || normalize(c.name) === p)
+  const named = pool.find((c) => c.id === p || normalize(c.name) === p || normalize(categoryName(c)) === p)
     ?? pool.find((c) => normalize(c.name).startsWith(p) || p.startsWith(normalize(c.name)))
   if (named) return named
   const ws = new Set(words(p))
@@ -69,10 +111,12 @@ export function category(book: Book, phrase: string | null | undefined, type?: T
   // The category with the most keyword hits wins; a phrase ("cox's bazar") outweighs a word ("bazar").
   let best: Category | null = null
   let bestScore = 0
+  const folded = fold(p), foldedWords = words(folded)
   for (const [id, keys] of Object.entries(KEYWORDS)) {
     const c = pool.find((x) => x.id === id)
     if (!c) continue
     const score = keys.reduce((sum, k) => sum + (k.includes(' ') ? (p.includes(k) ? 2 : 0) : ws.has(k) ? 1 : 0), 0)
+      + (LOCAL_KEYWORDS[id] ?? []).reduce((sum, k) => sum + matchWord(folded, foldedWords, k), 0)
     if (score > bestScore) { best = c; bestScore = score }
   }
   if (best) return best
@@ -81,7 +125,7 @@ export function category(book: Book, phrase: string | null | undefined, type?: T
     && [...ws].some((x) => x.length > 3 && (w.startsWith(x) || x.startsWith(w))))) ?? null
 }
 
-export const looksLikeIncome = (text: string) => INCOME_WORDS.test(normalize(text))
+export const looksLikeIncome = (text: string) => INCOME_WORDS.test(normalize(text)) || says(text, INCOME)
 
 /** Maps bKash, Nagad, card, bank transfer… onto the app's payment methods. */
 export function paymentMethod(phrase: string | null | undefined): string | null {
@@ -92,7 +136,8 @@ export function paymentMethod(phrase: string | null | undefined): string | null 
   if (/bkash|বিকাশ|nagad|rocket|রকেট|upay|mobile banking|mobile money|mfs/.test(p)) return 'Mobile banking'
   if (/\b(card|visa|mastercard|amex|debit|credit)\b/.test(p)) return 'Card'
   if (/\b(bank|transfer|cheque|check|npsb|beftn)\b/.test(p)) return 'Bank'
-  return /\bcash\b/.test(p) ? 'Cash' : null
+  if (/\bcash\b/.test(p)) return 'Cash'
+  return PAYMENTS.find(([, keys]) => says(p, keys))?.[0] ?? null
 }
 
 /** Finds a member or guest by (part of) their name; "me"/"i" is myUid. */
@@ -153,8 +198,9 @@ export function date(phrase: string | null | undefined, today: string): string |
   const iso = /\b(\d{4})-(\d{1,2})-(\d{1,2})\b/.exec(p)
   if (iso) return makeDate(Number(iso[1]), Number(iso[2]), Number(iso[3]))
   if (p.includes('day before yesterday')) return addDays(today, -2)
-  if (/\byesterday\b|গতকাল|গতকল্য/.test(p)) return addDays(today, -1)
-  if (/\b(today|tonight|this morning|now)\b/.test(p)) return today
+  if (says(p, DAY_BEFORE)) return addDays(today, -2)
+  if (/\byesterday\b/.test(p) || says(p, YESTERDAY)) return addDays(today, -1)
+  if (/\b(today|tonight|this morning|now)\b/.test(p) || says(p, TODAY)) return today
   const ago = /(\d+) days? ago/.exec(p)
   if (ago) return addDays(today, -Number(ago[1]))
   for (const [i, name] of DAYS.entries()) {
@@ -190,7 +236,12 @@ function notAfter(m: number, d: number, year: number, today: string): string | n
 
 const MULTIPLIERS: Record<string, number> = {
   k: 1e3, thousand: 1e3, lakh: 1e5, lac: 1e5, lakhs: 1e5, m: 1e6, million: 1e6,
+  ...Object.fromEntries([...THOUSAND.map((w) => [w, 1e3]), ...LAKH.map((w) => [w, 1e5])]),
 }
+/** Longest first, so "lakhs" isn't read as "lakh" and a stray s. */
+const either = (list: string[]) => [...list].sort((a, b) => b.length - a.length).join('|')
+const AMOUNT = new RegExp(
+  `(\\d[\\d,]*(?:\\.\\d+)?)\\s*(${either(Object.keys(MULTIPLIERS))})?\\s?(?:tk|taka|bdt|${either(CURRENCY)})?(?![\\p{L}\\p{M}\\p{N}_])`, 'u')
 const DATE_NUMBERS = [
   /\b\d{4}-\d{1,2}(-\d{1,2})?\b/g,
   /\b\d{1,2}\/\d{1,2}(\/\d{2,4})?\b/g,
@@ -202,10 +253,10 @@ const DATE_NUMBERS = [
 /** The first amount in the text: "1,200", "1200tk", "৳ 350.50", "1.5k", "2 lakh", "৩৫০ টাকা". */
 export function amount(text: string): number | null {
   // Skip numbers that are clearly dates: 2026-12-05, 5/12, "5 dec", "dec 5".
-  const p = DATE_NUMBERS.reduce((s, re) => s.replace(re, ' '), normalize(text).replace(/[৳$]/g, ' '))
-  const m = /(\d[\d,]*(?:\.\d+)?)\s*(k|thousand|lakhs|lakh|lac|m|million)?(?:tk|taka|bdt|টাকা)?(?![\p{L}\p{M}\p{N}_])/u.exec(p)
+  const p = DATE_NUMBERS.reduce((s, re) => s.replace(re, ' '), fold(text).replace(/[৳$]/g, ' '))
+  const m = AMOUNT.exec(p)
   if (!m) return null
-  const v = Number(m[1].replaceAll(',', '')) * (MULTIPLIERS[m[2]] ?? 1)
+  const v = Number(plainNumber(m[1])) * (MULTIPLIERS[m[2]] ?? 1)
   return Number.isFinite(v) && v > 0 ? v : null
 }
 
@@ -223,11 +274,15 @@ const NOT_TITLE = new Set([
   ...DAYS, 'mon', 'tue', 'tues', 'wed', 'thu', 'thur', 'thurs', 'fri', 'sat', 'sun',
   ...MONTHS.keys(),
 ])
+const LOCAL_FILLER = new Set(foldAll([
+  ...quickWords.filler, ...quickWords.today, ...quickWords.yesterday, ...quickWords.dayBeforeYesterday,
+  ...quickWords.thousand, ...quickWords.lakh, ...quickWords.currency,
+]))
 
 /** True for "how much did I spend…", "show my budget", "who owes me?". */
 export function looksLikeQuestion(text: string): boolean {
   const p = normalize(text)
-  return p.endsWith('?') || QUESTION_START.test(p)
+  return /[?؟]$/.test(p) || p.startsWith('¿') || QUESTION_START.test(p) || says(p, QUESTION)
 }
 
 /** A draft from the text, or null when it doesn't look like an entry (no amount, or a question). */
@@ -241,7 +296,7 @@ export function parseEntry(text: string, book: Book, myUid: string | null, today
   return {
     type,
     amount: value,
-    title: entryTitle(text, book) || cat.name,
+    title: entryTitle(text, book) || categoryName(cat),
     categoryId: cat.id,
     paymentMethod: paymentMethod(text) ?? PAYMENT_METHODS[0],
     date: day && day <= today ? day : today,
@@ -260,7 +315,7 @@ function payer(text: string, book: Book, myUid: string | null): string | null {
 /** What's left once the amount, date, payment and filler words are taken out. */
 function entryTitle(text: string, book: Book): string {
   const names = new Set(people(book).flatMap((x) => words(x.name)))
-  const kept = words(text).filter((w) => !NOT_TITLE.has(w) && !names.has(w) && !/\p{Nd}/u.test(w) && w.length > 1)
+  const kept = words(text).filter((w) => !NOT_TITLE.has(w) && !LOCAL_FILLER.has(fold(w)) && !names.has(w) && !/\p{Nd}/u.test(w) && w.length > 1)
   const s = kept.slice(0, 5).join(' ')
   return s.charAt(0).toUpperCase() + s.slice(1)
 }

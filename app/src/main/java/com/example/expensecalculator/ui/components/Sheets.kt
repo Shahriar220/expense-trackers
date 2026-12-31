@@ -35,6 +35,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
+import com.example.expensecalculator.util.tr
 
 /**
  * The app's Material 3 bottom sheet: large rounded top, a slim tinted drag handle,
@@ -87,7 +88,7 @@ fun AppSheet(
                     colors = IconButtonDefaults.filledTonalIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                     ),
-                ) { Icon(Icons.Filled.Close, "Close") }
+                ) { Icon(Icons.Filled.Close, tr("Close")) }
             }
             Column(
                 Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp)

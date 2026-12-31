@@ -56,6 +56,9 @@ import com.example.expensecalculator.ui.theme.LocalMoneyColors
 import com.example.expensecalculator.util.formatMoney
 import com.example.expensecalculator.util.parseAmount
 import kotlin.math.abs
+import com.example.expensecalculator.util.amountText
+import com.example.expensecalculator.util.tr
+import com.example.expensecalculator.util.trn
 
 /** Editable split of one expense. */
 @Stable
@@ -75,14 +78,14 @@ class SplitState(people: List<Person>, existing: Transaction?) {
         }
     }
 
-    private fun trim(v: Double) = if (v % 1.0 == 0.0) v.toLong().toString() else "%.2f".format(v)
+    private fun trim(v: Double) = amountText(v)
 
     /** The splits map to store, or an error message to show. */
     fun result(amount: Double, people: List<Person>): Pair<Map<String, Double>, String?> = when (type) {
         SplitType.EQUAL -> {
             val ids = people.filter { included[it.id] == true }.map { it.id }
             when {
-                ids.isEmpty() -> emptyMap<String, Double>() to "Pick at least one person to split with"
+                ids.isEmpty() -> emptyMap<String, Double>() to tr("Pick at least one person to split with")
                 // Everyone included: store empty so people added later aren't left out by accident.
                 ids.size == people.size -> emptyMap<String, Double>() to null
                 else -> ids.associateWith { 1.0 } to null
@@ -91,11 +94,11 @@ class SplitState(people: List<Person>, existing: Transaction?) {
         SplitType.EXACT -> {
             val map = people.mapNotNull { p -> parseAmount(exact[p.id].orEmpty())?.takeIf { it > 0 }?.let { p.id to it } }.toMap()
             val diff = amount - map.values.sum()
-            if (abs(diff) > 0.009) map to "Amounts must add up to the total" else map to null
+            if (abs(diff) > 0.009) map to tr("Amounts must add up to the total") else map to null
         }
         SplitType.SHARES -> {
             val map = people.mapNotNull { p -> (shares[p.id] ?: 0).takeIf { it > 0 }?.let { p.id to it.toDouble() } }.toMap()
-            if (map.isEmpty()) map to "Give at least one person a share" else map to null
+            if (map.isEmpty()) map to tr("Give at least one person a share") else map to null
         }
     }
 }
@@ -124,7 +127,7 @@ fun PaidByPicker(people: List<Person>, selected: String, myUid: String, onSelect
                 }
                 Spacer(Modifier.height(6.dp))
                 Text(
-                    if (p.id == myUid) "You" else p.name.substringBefore(' '),
+                    if (p.id == myUid) tr("You") else p.name.substringBefore(' '),
                     style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 )
             }
@@ -174,12 +177,12 @@ fun SplitEditor(state: SplitState, people: List<Person>, amount: Double?, curren
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val n = people.count { state.included[it.id] == true }
                 Text(
-                    if (n == 0) "Nobody selected" else "Split between $n",
+                    if (n == 0) tr("Nobody selected") else trn("Split between {0} person", "Split between {0} people", n),
                     style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
                     modifier = Modifier.weight(1f).padding(start = 8.dp),
                 )
                 TextButton(onClick = { people.forEach { state.included[it.id] = !all } }) {
-                    Text(if (all) "Clear all" else "Select all")
+                    Text(if (all) tr("Clear all") else tr("Select all"))
                 }
             }
         } else Spacer(Modifier.height(8.dp))
@@ -199,7 +202,7 @@ fun SplitEditor(state: SplitState, people: List<Person>, amount: Double?, curren
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(
-                        if (p.id == myUid) "You" else p.name, style = MaterialTheme.typography.bodyLarge,
+                        if (p.id == myUid) tr("You") else p.name, style = MaterialTheme.typography.bodyLarge,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     if (state.type != SplitType.EXACT) {
@@ -223,9 +226,9 @@ fun SplitEditor(state: SplitState, people: List<Person>, amount: Double?, curren
             val ok = abs(left) < 0.01
             Text(
                 when {
-                    ok -> "Adds up to ${formatMoney(total, currency)} ✓"
-                    left > 0 -> "${formatMoney(left, currency)} left to assign"
-                    else -> "${formatMoney(-left, currency)} too much"
+                    ok -> tr("Adds up to {0} ✓", formatMoney(total, currency))
+                    left > 0 -> tr("{0} left to assign", formatMoney(left, currency))
+                    else -> tr("{0} too much", formatMoney(-left, currency))
                 },
                 color = if (ok) money.income else money.expense,
                 style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.End,
@@ -262,14 +265,14 @@ private fun AmountBox(value: String, onChange: (String) -> Unit) {
 private fun Stepper(value: Int, onChange: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         FilledTonalIconButton(onClick = { onChange((value - 1).coerceAtLeast(0)) }, modifier = Modifier.size(34.dp)) {
-            Icon(Icons.Filled.Remove, "Fewer shares", Modifier.size(18.dp))
+            Icon(Icons.Filled.Remove, tr("Fewer shares"), Modifier.size(18.dp))
         }
         Text(
             value.toString(), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
             modifier = Modifier.width(34.dp),
         )
         FilledTonalIconButton(onClick = { onChange((value + 1).coerceAtMost(99)) }, modifier = Modifier.size(34.dp)) {
-            Icon(Icons.Filled.Add, "More shares", Modifier.size(18.dp))
+            Icon(Icons.Filled.Add, tr("More shares"), Modifier.size(18.dp))
         }
     }
 }

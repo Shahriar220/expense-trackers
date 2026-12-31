@@ -1,4 +1,6 @@
 // Mirrors app/.../data/Roles.kt. Keys are shared with firestore.rules: keep all three in step.
+import { t } from './i18n'
+
 
 export const PERMISSIONS = [
   'addExpense', 'editExpense', 'deleteExpense',
@@ -87,16 +89,16 @@ export const hasPerm = (a: Access, p: Permission) => a.perms.includes(p)
 export const emailKey = (email: string) => email.trim().toLowerCase().replaceAll('.', ',')
 
 export function accessSummary(a: Access): string {
-  if (a.role !== 'custom') return ROLES[a.role].description
+  if (a.role !== 'custom') return t(ROLES[a.role].description)
   const parts: string[] = []
-  const kind = (perms: Permission[], name: string) => {
+  const kind = (perms: Permission[], name: string, all: string) => {
     const has = perms.filter((p) => a.perms.includes(p))
-    if (has.length === 3) parts.push(`all ${name}`)
-    else if (has.length) parts.push(`${name}: ${has.map((p) => PERMISSION_LABEL[p].toLowerCase()).join(', ')}`)
+    if (has.length === 3) parts.push(all)
+    else if (has.length) parts.push(`${name}: ${has.map((p) => t(PERMISSION_LABEL[p]).toLowerCase()).join(', ')}`)
   }
-  kind(EXPENSE_PERMS, 'expenses')
-  kind(INCOME_PERMS, 'income')
-  if (a.perms.includes('manageBook')) parts.push('book settings')
-  if (a.perms.includes('manageMembers')) parts.push('members')
-  return parts.length ? parts.join(' · ') : 'View only'
+  kind(EXPENSE_PERMS, t('expenses'), t('all expenses'))
+  kind(INCOME_PERMS, t('income'), t('all income'))
+  if (a.perms.includes('manageBook')) parts.push(t('book settings'))
+  if (a.perms.includes('manageMembers')) parts.push(t('members'))
+  return parts.length ? parts.join(' · ') : t('View only')
 }

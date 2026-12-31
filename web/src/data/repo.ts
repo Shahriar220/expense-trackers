@@ -15,6 +15,7 @@ import { DEFAULT_ACCESS, accessToMap, emailKey, type Access } from '../core/role
 import { categoryToMap, type Category } from '../core/categories'
 import { parseTask, type TaskStatus, type WorkTask } from '../core/tasks'
 import { fbDb } from './firebase'
+import { t } from '../core/i18n'
 
 const db = fbDb
 const books = () => collection(db(), 'books')
@@ -132,7 +133,7 @@ export async function joinWithCode(u: User, raw: string): Promise<string> {
   const code = raw.trim().toUpperCase()
   const snap = await getDoc(doc(codes(), code))
   const bookId = snap.get('bookId') as string | undefined
-  if (!bookId) throw new Error("That invite code doesn't exist. Check it and try again.")
+  if (!bookId) throw new Error(t("That invite code doesn't exist. Check it and try again."))
   const access = (snap.get('access') as DocumentData | undefined) ?? accessToMap(DEFAULT_ACCESS)
   await updateDoc(doc(books(), bookId),
     'memberIds', arrayUnion(u.uid),

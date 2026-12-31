@@ -52,6 +52,7 @@ import com.example.expensecalculator.ui.stats.StatsScreen
 import com.example.expensecalculator.ui.tasks.TasksScreen
 import com.example.expensecalculator.ui.transactions.TransactionsScreen
 import kotlinx.coroutines.launch
+import com.example.expensecalculator.util.msg
 
 object Routes {
     const val HOME = "home"
@@ -70,10 +71,10 @@ object Routes {
 }
 
 private val tabs = listOf(
-    NavTab(Routes.HOME, "Home", Icons.Outlined.Home, Icons.Filled.Home),
-    NavTab(Routes.TXS, "Activity", Icons.AutoMirrored.Outlined.ReceiptLong, Icons.AutoMirrored.Filled.ReceiptLong),
-    NavTab(Routes.STATS, "Insights", Icons.Outlined.Insights, Icons.Filled.Insights),
-    NavTab(Routes.MORE, "More", Icons.Outlined.GridView, Icons.Filled.GridView),
+    NavTab(Routes.HOME, msg("Home"), Icons.Outlined.Home, Icons.Filled.Home),
+    NavTab(Routes.TXS, msg("Activity"), Icons.AutoMirrored.Outlined.ReceiptLong, Icons.AutoMirrored.Filled.ReceiptLong),
+    NavTab(Routes.STATS, msg("Insights"), Icons.Outlined.Insights, Icons.Filled.Insights),
+    NavTab(Routes.MORE, msg("More"), Icons.Outlined.GridView, Icons.Filled.GridView),
 )
 
 @Composable

@@ -62,6 +62,7 @@ import com.example.expensecalculator.util.formatMoney
 import com.example.expensecalculator.util.fullLabel
 import com.example.expensecalculator.util.parseAmount
 import java.time.LocalDate
+import com.example.expensecalculator.util.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,8 +77,8 @@ fun RecurringScreen(vm: MainViewModel, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Recurring") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                title = { Text(tr("Recurring")) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
@@ -86,15 +87,15 @@ fun RecurringScreen(vm: MainViewModel, onBack: () -> Unit) {
                 onClick = {
                     editing = RecurringRule("", "", 0.0, TxType.EXPENSE, "bills", "Bank", Frequency.MONTHLY, LocalDate.now(), true, "")
                 },
-                icon = { Icon(Icons.Filled.Add, null) }, text = { Text("Add") },
+                icon = { Icon(Icons.Filled.Add, null) }, text = { Text(tr("Add")) },
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { pad ->
         if (rules.isEmpty()) {
             EmptyState(
-                Icons.Filled.Autorenew, "No recurring transactions",
-                "Add rent, bills, subscriptions or salary once — they'll be added automatically on schedule for everyone.",
+                Icons.Filled.Autorenew, tr("No recurring transactions"),
+                tr("Add rent, bills, subscriptions or salary once — they'll be added automatically on schedule for everyone."),
                 Modifier.padding(pad),
             )
             return@Scaffold
@@ -110,9 +111,9 @@ fun RecurringScreen(vm: MainViewModel, onBack: () -> Unit) {
                         CategoryBadge(c)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text(r.title.ifBlank { c.name }, style = MaterialTheme.typography.titleSmall)
+                            Text(r.title.ifBlank { c.label }, style = MaterialTheme.typography.titleSmall)
                             Text(
-                                if (r.active) "${r.frequency.label} · next ${r.nextDate.fullLabel()}" else "Paused",
+                                if (r.active) "${r.frequency.label} · " + tr("next {0}", r.nextDate.fullLabel()) else tr("Paused"),
                                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
@@ -139,46 +140,51 @@ private fun RuleDialog(b: Book, rule: RecurringRule, onSave: (RecurringRule) -> 
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (isNew) "New recurring" else "Edit recurring") },
+        title = { Text(if (isNew) tr("New recurring") else tr("Edit recurring")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(type == TxType.EXPENSE, { type = TxType.EXPENSE; cat = "bills" }, { Text("Expense") })
-                    FilterChip(type == TxType.INCOME, { type = TxType.INCOME; cat = "salary" }, { Text("Income") })
+                    FilterChip(type == TxType.EXPENSE, { type = TxType.EXPENSE; cat = "bills" }, { Text(tr("Expense")) })
+                    FilterChip(type == TxType.INCOME, { type = TxType.INCOME; cat = "salary" }, { Text(tr("Income")) })
                 }
-                OutlinedTextField(title, { title = it }, label = { Text("Title (e.g. Rent)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(title, { title = it }, label = { Text(tr("Title (e.g. Rent)")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(
-                    amount, { amount = it }, label = { Text("Amount") }, singleLine = true,
+                    amount, { amount = it }, label = { Text(tr("Amount")) }, singleLine = true,
                     prefix = { Text(currencySymbol(b.currency)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
                 )
-                Text("Category", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Category"), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     b.categories.filter { it.forIncome == (type == TxType.INCOME) }.forEach { c ->
-                        FilterChip(cat == c.id, { cat = c.id }, { Text(c.name) })
+                        FilterChip(cat == c.id, { cat = c.id }, { Text(c.label) })
                     }
                 }
-                Text("Repeats", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Repeats"), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Frequency.entries.forEach { f -> FilterChip(freq == f, { freq = f }, { Text(f.label) }) }
                 }
-                Text("Paid with", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Paid with"), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    PAYMENT_METHODS.forEach { p -> FilterChip(payment == p, { payment = p }, { Text(p) }) }
+                    PAYMENT_METHODS.forEach { p -> FilterChip(payment == p, { payment = p }, { Text(tr(p)) }) }
                 }
                 if (isNew) {
-                    Text("First one", style = MaterialTheme.typography.labelLarge)
+                    Text(tr("First one"), style = MaterialTheme.typography.labelLarge)
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        FilterChip(startOffset == 0, { startOffset = 0 }, { Text("Today") })
-                        FilterChip(startOffset == 1, { startOffset = 1 }, { Text("Tomorrow") })
-                        FilterChip(startOffset == -1, { startOffset = -1 }, { Text("Next ${freq.label.lowercase().removeSuffix("ly").replace("dai", "day")}") })
+                        FilterChip(startOffset == 0, { startOffset = 0 }, { Text(tr("Today")) })
+                        FilterChip(startOffset == 1, { startOffset = 1 }, { Text(tr("Tomorrow")) })
+                        FilterChip(startOffset == -1, { startOffset = -1 }, { Text(when (freq) {
+                            Frequency.DAILY -> tr("Next day")
+                            Frequency.WEEKLY -> tr("Next week")
+                            Frequency.MONTHLY -> tr("Next month")
+                            Frequency.YEARLY -> tr("Next year")
+                        }) })
                     }
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Active", Modifier.weight(1f))
+                        Text(tr("Active"), Modifier.weight(1f))
                         Switch(active, { active = it })
                     }
-                    Text("Next: ${rule.nextDate.fullLabel()}", style = MaterialTheme.typography.bodySmall)
+                    Text(tr("Next: {0}", rule.nextDate.fullLabel()), style = MaterialTheme.typography.bodySmall)
                 }
                 Spacer(Modifier.height(4.dp))
             }
@@ -196,12 +202,12 @@ private fun RuleDialog(b: Book, rule: RecurringRule, onSave: (RecurringRule) -> 
                         paymentMethod = payment, active = active, nextDate = next))
                 },
                 enabled = parseAmount(amount) != null,
-            ) { Text("Save") }
+            ) { Text(tr("Save")) }
         },
         dismissButton = {
             Row {
-                if (!isNew) IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Delete", tint = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                if (!isNew) IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, tr("Delete"), tint = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text(tr("Cancel")) }
             }
         },
     )

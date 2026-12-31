@@ -48,6 +48,9 @@ import com.example.expensecalculator.ui.components.TransactionRow
 import com.example.expensecalculator.ui.theme.LocalMoneyColors
 import com.example.expensecalculator.util.formatMoney
 import com.example.expensecalculator.util.friendlyLabel
+import com.example.expensecalculator.util.formatSigned
+import com.example.expensecalculator.util.tr
+import com.example.expensecalculator.util.trn
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,7 +72,7 @@ fun TransactionsScreen(vm: MainViewModel, onOpenTx: (String) -> Unit) {
         (type == null || t.type.key == type) &&
             (categoryId == null || t.categoryId == categoryId) &&
             (memberId == null || t.paidBy == memberId) &&
-            (query.isBlank() || listOf(t.title, t.note, b.category(t.categoryId).name, t.createdByName, t.paymentMethod)
+            (query.isBlank() || listOf(t.title, t.note, b.category(t.categoryId).label, t.createdByName, t.paymentMethod, tr(t.paymentMethod))
                 .any { it.contains(query.trim(), ignoreCase = true) } ||
                 t.amount.toString().startsWith(query.trim()))
     }
@@ -78,13 +81,13 @@ fun TransactionsScreen(vm: MainViewModel, onOpenTx: (String) -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Transactions") },
+            title = { Text(tr("Transactions")) },
             actions = {
                 Box {
-                    IconButton(onClick = { exportMenu = true }) { Icon(Icons.Filled.FileDownload, "Export") }
+                    IconButton(onClick = { exportMenu = true }) { Icon(Icons.Filled.FileDownload, tr("Export")) }
                     DropdownMenu(exportMenu, { exportMenu = false }) {
-                        DropdownMenuItem({ Text("Export this month (CSV)") }, { exportMenu = false; vm.exportCsv(context, false) })
-                        DropdownMenuItem({ Text("Export everything (CSV)") }, { exportMenu = false; vm.exportCsv(context, true) })
+                        DropdownMenuItem({ Text(tr("Export this month (CSV)")) }, { exportMenu = false; vm.exportCsv(context, false) })
+                        DropdownMenuItem({ Text(tr("Export everything (CSV)")) }, { exportMenu = false; vm.exportCsv(context, true) })
                     }
                 }
             },
@@ -93,9 +96,9 @@ fun TransactionsScreen(vm: MainViewModel, onOpenTx: (String) -> Unit) {
         MonthSwitcher(month, vm::shiftMonth, Modifier.align(Alignment.CenterHorizontally))
         OutlinedTextField(
             query, { query = it },
-            placeholder = { Text("Search title, note, category, person…") },
+            placeholder = { Text(tr("Search title, note, category, person…")) },
             leadingIcon = { Icon(Icons.Filled.Search, null) },
-            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Clear, "Clear") } },
+            trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Filled.Clear, tr("Clear")) } },
             singleLine = true, shape = MaterialTheme.shapes.extraLarge,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         )
@@ -103,14 +106,14 @@ fun TransactionsScreen(vm: MainViewModel, onOpenTx: (String) -> Unit) {
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item { FilterChip(type == null, { type = null }, { Text("All") }) }
-            item { FilterChip(type == TxType.EXPENSE.key, { type = TxType.EXPENSE.key }, { Text("Expenses") }) }
-            item { FilterChip(type == TxType.INCOME.key, { type = TxType.INCOME.key }, { Text("Income") }) }
+            item { FilterChip(type == null, { type = null }, { Text(tr("All")) }) }
+            item { FilterChip(type == TxType.EXPENSE.key, { type = TxType.EXPENSE.key }, { Text(tr("Expenses")) }) }
+            item { FilterChip(type == TxType.INCOME.key, { type = TxType.INCOME.key }, { Text(tr("Income")) }) }
             if (b.memberIds.size > 1) {
                 items(b.memberIds) { uid ->
                     FilterChip(
                         memberId == uid, { memberId = if (memberId == uid) null else uid },
-                        { Text(if (uid == user?.uid) "Paid by me" else "Paid by ${b.memberName(uid).substringBefore(' ')}") },
+                        { Text(if (uid == user?.uid) tr("Paid by me") else tr("Paid by {0}", b.memberName(uid).substringBefore(' '))) },
                     )
                 }
             }
@@ -123,7 +126,7 @@ fun TransactionsScreen(vm: MainViewModel, onOpenTx: (String) -> Unit) {
                 items(usedCategories, key = { it.id }) { c ->
                     FilterChip(
                         categoryId == c.id, { categoryId = if (categoryId == c.id) null else c.id },
-                        { Text(c.name) }, leadingIcon = { CategoryBadge(c, 20.dp) },
+                        { Text(c.label) }, leadingIcon = { CategoryBadge(c, 20.dp) },
                     )
                 }
             }
@@ -131,15 +134,15 @@ fun TransactionsScreen(vm: MainViewModel, onOpenTx: (String) -> Unit) {
 
         if (filtered.isEmpty()) {
             EmptyState(
-                Icons.Filled.SearchOff, "Nothing here",
-                if (txs.isEmpty()) "No transactions this month yet." else "No transactions match your filters.",
+                Icons.Filled.SearchOff, tr("Nothing here"),
+                if (txs.isEmpty()) tr("No transactions this month yet.") else tr("No transactions match your filters."),
             )
             return@Column
         }
 
         val total = filtered.sumOf { when (it.type) { TxType.INCOME -> it.amount; TxType.EXPENSE -> -it.amount; TxType.SETTLEMENT -> 0.0 } }
         Text(
-            "${filtered.size} transactions · net ${formatMoney(total, b.currency)}",
+            trn("{0} transaction · net {1}", "{0} transactions · net {1}", filtered.size, formatMoney(total, b.currency)),
             style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
         )
@@ -154,7 +157,7 @@ fun TransactionsScreen(vm: MainViewModel, onOpenTx: (String) -> Unit) {
                             Text(date.friendlyLabel(), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
                             val dayOut = list.filter { it.type == TxType.EXPENSE }.sumOf { it.amount }
                             if (dayOut > 0) Text(
-                                "-${formatMoney(dayOut, b.currency)}",
+                                formatSigned("-", dayOut, b.currency),
                                 style = MaterialTheme.typography.labelLarge, color = money.expense,
                             )
                         }

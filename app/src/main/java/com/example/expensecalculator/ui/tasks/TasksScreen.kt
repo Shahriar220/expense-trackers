@@ -77,6 +77,7 @@ import com.example.expensecalculator.ui.components.AppLogoLoader
 import com.example.expensecalculator.ui.components.Avatar
 import com.example.expensecalculator.ui.components.EmptyState
 import com.example.expensecalculator.ui.theme.LocalMoneyColors
+import com.example.expensecalculator.util.fullLabel
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -85,31 +86,32 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.time.temporal.WeekFields
 import java.util.Locale
+import com.example.expensecalculator.util.formatDate
+import com.example.expensecalculator.util.localDigits
+import com.example.expensecalculator.util.tr
+import com.example.expensecalculator.util.trn
 
 /** The phone's first day of the week, so "This week" means what the user expects. */
 internal fun localFirstDay(): DayOfWeek = WeekFields.of(Locale.getDefault()).firstDayOfWeek
-
-private val shortDate = DateTimeFormatter.ofPattern("d MMM")
-private val shortDateYear = DateTimeFormatter.ofPattern("d MMM yyyy")
 
 /** "Today", "Tomorrow", "Fri", "12 Dec", "3 days late"… */
 internal fun dueLabel(d: LocalDate, today: LocalDate, done: Boolean): String {
     val days = ChronoUnit.DAYS.between(today, d)
     return when {
-        days == 0L -> "Today"
-        days == 1L -> "Tomorrow"
-        days == -1L -> if (done) "Yesterday" else "Yesterday · late"
-        days < 0 && !done -> "${-days} days late"
-        days in 2..6 -> d.dayOfWeek.getDisplayName(java.time.format.TextStyle.SHORT, Locale.getDefault())
-        d.year == today.year -> d.format(shortDate)
-        else -> d.format(shortDateYear)
+        days == 0L -> tr("Today")
+        days == 1L -> tr("Tomorrow")
+        days == -1L -> if (done) tr("Yesterday") else tr("Yesterday · late")
+        days < 0 && !done -> trn("{0} day late", "{0} days late", (-days).toInt())
+        days in 2..6 -> d.formatDate("EEE")
+        d.year == today.year -> d.formatDate("d MMM")
+        else -> d.fullLabel()
     }
 }
 
 internal fun rangeLabel(from: LocalDate?, to: LocalDate?): String = when {
-    from == null -> "Pick dates"
-    to == null || to == from -> from.format(shortDate)
-    else -> "${from.format(shortDate)} – ${to.format(shortDate)}"
+    from == null -> tr("Pick dates")
+    to == null || to == from -> from.formatDate("d MMM")
+    else -> "${from.formatDate("d MMM")} – ${to.formatDate("d MMM")}"
 }
 
 @Composable
@@ -138,9 +140,9 @@ private fun TaskFilter.activeCount() =
 private fun TaskFilter.dueLabel() = if (due == DueFilter.RANGE) rangeLabel(from, to) else due.label
 
 private fun Book.assigneeLabel(a: String, myUid: String?) = when (a) {
-    ASSIGNEE_UNASSIGNED -> "Unassigned"
-    myUid -> "Assigned to me"
-    else -> "Assigned to ${memberName(a).substringBefore(' ')}"
+    ASSIGNEE_UNASSIGNED -> tr("Unassigned")
+    myUid -> tr("Assigned to me")
+    else -> tr("Assigned to {0}", memberName(a).substringBefore(' '))
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -193,22 +195,22 @@ fun TasksScreen(vm: MainViewModel, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Tasks") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                title = { Text(tr("Tasks")) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
         floatingActionButton = {
             if (canWrite) ExtendedFloatingActionButton(
                 onClick = { editingId = "" }, expanded = fabExpanded,
-                icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New task") },
+                icon = { Icon(Icons.Filled.Add, null) }, text = { Text(tr("New task")) },
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0, 0, 0, 0),
     ) { pad ->
         if (all == null) {
-            AppLogoLoader("Loading tasks…")
+            AppLogoLoader(tr("Loading tasks…"))
             return@Scaffold
         }
         LazyColumn(
@@ -232,11 +234,11 @@ fun TasksScreen(vm: MainViewModel, onBack: () -> Unit) {
                 ) {
                     OutlinedTextField(
                         filter.query, { filter = filter.copy(query = it) },
-                        placeholder = { Text("Search tasks, notes, people…") },
+                        placeholder = { Text(tr("Search tasks, notes, people…")) },
                         leadingIcon = { Icon(Icons.Filled.Search, null) },
                         trailingIcon = {
                             if (filter.query.isNotEmpty()) IconButton(onClick = { filter = filter.copy(query = "") }) {
-                                Icon(Icons.Filled.Clear, "Clear search")
+                                Icon(Icons.Filled.Clear, tr("Clear search"))
                             }
                         },
                         singleLine = true, shape = MaterialTheme.shapes.extraLarge,
@@ -244,9 +246,9 @@ fun TasksScreen(vm: MainViewModel, onBack: () -> Unit) {
                     )
                     Spacer(Modifier.width(8.dp))
                     val active = filter.activeCount()
-                    BadgedBox(badge = { if (active > 0) Badge { Text("$active") } }) {
+                    BadgedBox(badge = { if (active > 0) Badge { Text(localDigits(active)) } }) {
                         FilledTonalIconButton(onClick = { showFilters = true }, modifier = Modifier.size(52.dp)) {
-                            Icon(Icons.Filled.FilterList, if (active > 0) "Filters, $active on" else "Filters")
+                            Icon(Icons.Filled.FilterList, if (active > 0) tr("Filters, {0} on", active) else tr("Filters"))
                         }
                     }
                 }
@@ -264,7 +266,7 @@ fun TasksScreen(vm: MainViewModel, onBack: () -> Unit) {
                         item { ActiveChip(b.assigneeLabel(a, me?.uid)) { filter = filter.copy(assignee = null) } }
                     }
                     item {
-                        TextButton(onClick = { filter = TaskFilter(query = filter.query) }) { Text("Clear all") }
+                        TextButton(onClick = { filter = TaskFilter(query = filter.query) }) { Text(tr("Clear all")) }
                     }
                 }
             }
@@ -272,12 +274,12 @@ fun TasksScreen(vm: MainViewModel, onBack: () -> Unit) {
             if (shown.isEmpty()) {
                 item {
                     if (tasks.isEmpty()) EmptyState(
-                        Icons.Filled.TaskAlt, "No tasks yet",
-                        "Keep track of things to do for ${b.name}: who's doing what and by when. Everyone in the book sees the same list.",
+                        Icons.Filled.TaskAlt, tr("No tasks yet"),
+                        tr("Keep track of things to do for {0}: who's doing what and by when. Everyone in the book sees the same list.", b.name),
                     ) else EmptyState(
-                        Icons.Filled.TaskAlt, "Nothing here",
+                        Icons.Filled.TaskAlt, tr("Nothing here"),
                         if (filter.status == StatusFilter.OPEN && filter.due == DueFilter.ANY && filter.assignee == null && filter.query.isBlank())
-                            "All done. Nice work!" else "No tasks match these filters.",
+                            tr("All done. Nice work!") else tr("No tasks match these filters."),
                     )
                 }
                 return@LazyColumn
@@ -286,7 +288,7 @@ fun TasksScreen(vm: MainViewModel, onBack: () -> Unit) {
             val logged = TaskQueries.totalMinutes(shown)
             if (logged > 0) item {
                 Text(
-                    "${shown.size} tasks · ${formatMinutes(logged)} logged",
+                    trn("{0} task", "{0} tasks", shown.size) + " · " + tr("{0} logged", formatMinutes(logged)),
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(horizontal = 20.dp),
                 )
@@ -300,7 +302,7 @@ fun TasksScreen(vm: MainViewModel, onBack: () -> Unit) {
                             else MaterialTheme.colorScheme.onSurface,
                         )
                         Spacer(Modifier.width(8.dp))
-                        Text("${list.size}", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(localDigits(list.size), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 items(list, key = { it.id }) { t ->
@@ -338,10 +340,10 @@ private fun SummaryRow(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Stat("Open", c.open, cs.primary, status == StatusFilter.OPEN && due == DueFilter.ANY, onOpen, Modifier.weight(1f))
-        Stat("Due today", c.dueToday, LocalMoneyColors.current.warning, status == StatusFilter.OPEN && due == DueFilter.TODAY, onToday, Modifier.weight(1f))
-        Stat("Overdue", c.overdue, cs.error, due == DueFilter.OVERDUE, onOverdue, Modifier.weight(1f))
-        Stat("Done this wk", c.doneThisWeek, LocalMoneyColors.current.income, status == StatusFilter.DONE && due == DueFilter.ANY, onDone, Modifier.weight(1f))
+        Stat(tr("Open"), c.open, cs.primary, status == StatusFilter.OPEN && due == DueFilter.ANY, onOpen, Modifier.weight(1f))
+        Stat(tr("Due today"), c.dueToday, LocalMoneyColors.current.warning, status == StatusFilter.OPEN && due == DueFilter.TODAY, onToday, Modifier.weight(1f))
+        Stat(tr("Overdue"), c.overdue, cs.error, due == DueFilter.OVERDUE, onOverdue, Modifier.weight(1f))
+        Stat(tr("Done this wk"), c.doneThisWeek, LocalMoneyColors.current.income, status == StatusFilter.DONE && due == DueFilter.ANY, onDone, Modifier.weight(1f))
     }
 }
 
@@ -354,7 +356,7 @@ private fun Stat(label: String, value: Int, color: Color, selected: Boolean, onC
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 10.dp),
     ) {
-        Text("$value", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color)
+        Text(localDigits(value), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = color)
         Text(label, style = MaterialTheme.typography.labelSmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -387,7 +389,7 @@ private fun TaskCard(t: WorkTask, b: Book, myUid: String?, today: LocalDate, onT
                     t.minutesSpent?.let { m ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Time spent ${formatMinutes(m)}" },
+                            modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = tr("Time spent {0}", formatMinutes(m)) },
                         ) {
                             Icon(Icons.Filled.Schedule, null, Modifier.size(12.dp), tint = cs.onSurfaceVariant)
                             Spacer(Modifier.width(3.dp))
@@ -395,7 +397,7 @@ private fun TaskCard(t: WorkTask, b: Book, myUid: String?, today: LocalDate, onT
                         }
                     }
                     if (t.status == TaskStatus.DOING) Text(
-                        "In progress", style = MaterialTheme.typography.labelSmall, color = cs.primary,
+                        tr("In progress"), style = MaterialTheme.typography.labelSmall, color = cs.primary,
                         modifier = Modifier.clip(CircleShape).background(cs.primaryContainer).padding(horizontal = 8.dp, vertical = 2.dp),
                     )
                 }

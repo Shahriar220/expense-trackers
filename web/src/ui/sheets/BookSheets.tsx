@@ -6,6 +6,8 @@ import { DEFAULT_ACCESS, type Access } from '../../core/roles'
 import { useApp } from '../../state/app'
 import { RoleChip, Sheet } from '../components/ui'
 import { RoleSheet } from './RoleSheet'
+import { rich } from '../components/rich'
+import { t, tn } from '../../core/i18n'
 
 export const BOOK_EMOJIS = ['💰', '🏠', '👨‍👩‍👧', '❤️', '✈️', '🛒', '🎓', '💼', '🚗', '🎉', '🐾', '📒', '🍽️', '🏖️', '💍', '👶', '🏥', '🎁']
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -43,8 +45,8 @@ export function BookEditor({ title, confirmLabel, initial, showType, showInvites
   if (editing !== null) {
     const current = editing === -1 ? nextAccess : invites[editing][1]
     return (
-      <RoleSheet title="Choose a role" subtitle={editing === -1 ? (email || 'Next invite') : invites[editing][0]}
-        initial={current} confirmLabel="Invite" onClose={() => setEditing(null)}
+      <RoleSheet title={t('Choose a role')} subtitle={editing === -1 ? (email || t('Next invite')) : invites[editing][0]}
+        initial={current} confirmLabel="invite" onClose={() => setEditing(null)}
         onConfirm={(a) => editing === -1 ? setNextAccess(a) : setInvites(invites.map((x, i) => (i === editing ? [x[0], a] : x)))} />
     )
   }
@@ -54,8 +56,8 @@ export function BookEditor({ title, confirmLabel, initial, showType, showInvites
       <form className="stack" style={{ gap: 16 }} onSubmit={(e) => { e.preventDefault(); submit() }}>
         {showType && (
           <div className="grid-2" style={{ gap: 10 }}>
-            {[{ on: false, icon: Wallet, t: 'Everyday', d: 'Household spending and income.' },
-              { on: true, icon: Users, t: 'Split expenses', d: 'Trips and groups: who paid, who owes.' }].map((o) => (
+            {[{ on: false, icon: Wallet, t: t('Everyday'), d: 'Household spending and income.' },
+              { on: true, icon: Users, t: t('Split expenses'), d: 'Trips and groups: who paid, who owes.' }].map((o) => (
               <button type="button" key={o.t} className="row" onClick={() => { setSplit(o.on); if (o.on && emoji === BOOK_EMOJIS[0]) setEmoji('✈️') }}
                 style={{ flexDirection: 'column', alignItems: 'flex-start', gap: 6, border: `1.5px solid ${split === o.on ? 'var(--primary)' : 'var(--outline)'}`, background: split === o.on ? 'color-mix(in srgb, var(--primary) 9%, transparent)' : undefined }}
                 aria-pressed={split === o.on}>
@@ -66,29 +68,29 @@ export function BookEditor({ title, confirmLabel, initial, showType, showInvites
             ))}
           </div>
         )}
-        <label className="field"><span>Name</span>
-          <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={split ? 'Sylhet trip' : 'Family expenses'} maxLength={60} required />
+        <label className="field"><span>{t('Name')}</span>
+          <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder={split ? t('Sylhet trip') : t('Family expenses')} maxLength={60} required />
         </label>
-        <div className="field"><span>Icon</span>
+        <div className="field"><span>{t('Icon')}</span>
           <div className="emoji-grid">
-            {BOOK_EMOJIS.map((e) => <button type="button" key={e} className={emoji === e ? 'on' : ''} onClick={() => setEmoji(e)} aria-label={`Icon ${e}`} aria-pressed={emoji === e}>{e}</button>)}
+            {BOOK_EMOJIS.map((e) => <button type="button" key={e} className={emoji === e ? 'on' : ''} onClick={() => setEmoji(e)} aria-label={t('Icon {0}', e)} aria-pressed={emoji === e}>{e}</button>)}
           </div>
         </div>
-        <label className="field"><span>Currency</span>
+        <label className="field"><span>{t('Currency')}</span>
           <select className="input" value={currency} onChange={(e) => setCurrency(e.target.value)}>
-            {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.symbol} · {c.name} ({c.code})</option>)}
+            {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.symbol} · {t(c.name)} ({c.code})</option>)}
           </select>
         </label>
 
         {showInvites && (
           <div className="field">
-            <span>Invite people (optional)</span>
+            <span>{t('Invite people (optional)')}</span>
             <div className="hstack">
               <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@gmail.com"
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
-              <button type="button" className="btn tonal" onClick={add} disabled={!valid}><Plus size={18} />Add</button>
+              <button type="button" className="btn tonal" onClick={add} disabled={!valid}><Plus size={18} />{t('Add')}</button>
             </div>
-            <div className="hstack hint">as <RoleChip access={nextAccess} onClick={() => setEditing(-1)} /></div>
+            <div className="hstack hint">{rich('as {0}', <RoleChip access={nextAccess} onClick={() => setEditing(-1)} />)}</div>
             {invites.length > 0 && (
               <div className="list">
                 {invites.map(([e, a], i) => (
@@ -96,12 +98,12 @@ export function BookEditor({ title, confirmLabel, initial, showType, showInvites
                     <UserPlus size={18} className="muted" />
                     <span className="grow title" style={{ fontWeight: 500 }}>{e}</span>
                     <RoleChip access={a} onClick={() => setEditing(i)} />
-                    <button type="button" className="icon-btn" onClick={() => setInvites(invites.filter((_, j) => j !== i))} aria-label={`Remove ${e}`}><X size={18} /></button>
+                    <button type="button" className="icon-btn" onClick={() => setInvites(invites.filter((_, j) => j !== i))} aria-label={t('Remove {0}', e)}><X size={18} /></button>
                   </div>
                 ))}
               </div>
             )}
-            <span className="hint">They'll see the invite when they sign in with that email.</span>
+            <span className="hint">{t("They'll see the invite when they sign in with that email.")}</span>
           </div>
         )}
         <button className="btn block" type="submit" disabled={!name.trim()}>{confirmLabel}</button>
@@ -129,16 +131,16 @@ export function JoinBookSheet({ onClose }: { onClose: () => void }) {
     if (clean && i < 5) refs.current[i + 1]?.focus()
   }
   return (
-    <Sheet title="Join a book" subtitle="Enter the 6-character invite code someone shared with you." onClose={onClose}>
+    <Sheet title={t('Join a book')} subtitle={t('Enter the 6-character invite code someone shared with you.')} onClose={onClose}>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); if (code.length === 6) joinWithCode(code, onClose) }}>
         <div className="code-box">
           {chars.map((c, i) => (
             <input key={i} ref={(el) => { refs.current[i] = el }} value={c} inputMode="text" autoComplete="off" maxLength={6}
-              aria-label={`Character ${i + 1}`} onChange={(e) => set(i, e.target.value)}
+              aria-label={t('Character {0}', i + 1)} onChange={(e) => set(i, e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Backspace' && !c && i > 0) refs.current[i - 1]?.focus() }} />
           ))}
         </div>
-        <button className="btn block" type="submit" disabled={code.length !== 6}>Join book</button>
+        <button className="btn block" type="submit" disabled={code.length !== 6}>{t('Join book')}</button>
       </form>
     </Sheet>
   )
@@ -147,7 +149,7 @@ export function JoinBookSheet({ onClose }: { onClose: () => void }) {
 export function BookSwitcher({ onClose, onCreate, onJoin }: { onClose: () => void; onCreate: () => void; onJoin: () => void }) {
   const { books, book, selectBook, invites, acceptInvite, declineInvite } = useApp()
   return (
-    <Sheet title="Your books" onClose={onClose}>
+    <Sheet title={t('Your books')} onClose={onClose}>
       {invites.map((b) => <InviteCard key={b.id} b={b} onAccept={() => { acceptInvite(b); onClose() }} onDecline={() => declineInvite(b)} />)}
       <div className="list">
         {(books ?? []).map((b) => (
@@ -156,7 +158,7 @@ export function BookSwitcher({ onClose, onCreate, onJoin }: { onClose: () => voi
             <span className="grow">
               <span className="title" style={{ display: 'block' }}>{b.name}</span>
               <span className="sub" style={{ display: 'block' }}>
-                {b.memberIds.length} member{b.memberIds.length > 1 ? 's' : ''} · {b.currency}{b.splitMode ? ' · Split' : ''}
+                {tn('{0} member', '{0} members', b.memberIds.length)} · {b.currency}{b.splitMode ? ` · ${t('Split')}` : ''}
               </span>
             </span>
             {b.id === book?.id && <Check size={20} color="var(--primary)" />}
@@ -164,8 +166,8 @@ export function BookSwitcher({ onClose, onCreate, onJoin }: { onClose: () => voi
         ))}
       </div>
       <div className="hstack">
-        <button className="btn grow" onClick={() => { onClose(); onCreate() }}><Plus size={18} />New book</button>
-        <button className="btn tonal grow" onClick={() => { onClose(); onJoin() }}><UserPlus size={18} />Join</button>
+        <button className="btn grow" onClick={() => { onClose(); onCreate() }}><Plus size={18} />{t('New book')}</button>
+        <button className="btn tonal grow" onClick={() => { onClose(); onJoin() }}><UserPlus size={18} />{t('Join')}</button>
       </div>
     </Sheet>
   )
@@ -174,11 +176,11 @@ export function BookSwitcher({ onClose, onCreate, onJoin }: { onClose: () => voi
 export function InviteCard({ b, onAccept, onDecline }: { b: Book; onAccept: () => void; onDecline: () => void }) {
   return (
     <div className="card flat stack" style={{ background: 'color-mix(in srgb, var(--primary) 9%, var(--surface))', gap: 8 }}>
-      <b>{b.emoji} You're invited to “{b.name}”</b>
-      <span className="hint">{memberName(b, b.ownerId)} wants to share expenses with you.</span>
+      <b>{b.emoji} {t("You're invited to “{0}”", b.name)}</b>
+      <span className="hint">{t('{0} wants to share expenses with you.', memberName(b, b.ownerId))}</span>
       <div className="hstack" style={{ justifyContent: 'flex-end' }}>
-        <button className="btn text" onClick={onDecline}>Decline</button>
-        <button className="btn sm" onClick={onAccept}>Join</button>
+        <button className="btn text" onClick={onDecline}>{t('Decline')}</button>
+        <button className="btn sm" onClick={onAccept}>{t('Join')}</button>
       </div>
     </div>
   )

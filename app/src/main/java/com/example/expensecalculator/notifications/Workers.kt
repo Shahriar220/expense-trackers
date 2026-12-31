@@ -20,6 +20,8 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.YearMonth
 import java.util.concurrent.TimeUnit
+import com.example.expensecalculator.util.tr
+import com.example.expensecalculator.util.trn
 
 object WorkScheduler {
     fun scheduleSync(context: Context) {
@@ -65,7 +67,7 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
                 if (posted.isNotEmpty() && settings.notifyRecurring) {
                     NotificationHelper.show(
                         applicationContext, NotificationHelper.CH_RECURRING, ("rec" + book.id).hashCode(),
-                        "Recurring added to ${book.name}", posted.joinToString(", "), book.id,
+                        tr("Recurring added to {0}", book.name), posted.joinToString(", "), book.id,
                     )
                 }
                 notifyNewFromOthers(book, user.uid, settings.notifyNewTransactions && !settings.serverPush)
@@ -91,17 +93,18 @@ class SyncWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, 
         val text: String
         if (fresh.size == 1) {
             val t = fresh.first()
-            val verb = when (t.type) {
-                TxType.INCOME -> "added income"
-                TxType.EXPENSE -> "spent"
-                TxType.SETTLEMENT -> "recorded a payment of"
+            val who = t.createdByName.ifBlank { book.memberName(t.createdBy) }
+            val amount = formatMoney(t.amount, book.currency)
+            title = when (t.type) {
+                TxType.INCOME -> tr("{0} added income {1}", who, amount)
+                TxType.EXPENSE -> tr("{0} spent {1}", who, amount)
+                TxType.SETTLEMENT -> tr("{0} recorded a payment of {1}", who, amount)
             }
-            title = "${t.createdByName.ifBlank { book.memberName(t.createdBy) }} $verb ${formatMoney(t.amount, book.currency)}"
-            text = "${t.title.ifBlank { book.category(t.categoryId).name }} · ${book.emoji} ${book.name}"
+            text = "${t.title.ifBlank { book.category(t.categoryId).label }} · ${book.emoji} ${book.name}"
         } else {
-            title = "${fresh.size} new transactions in ${book.name}"
+            title = trn("{0} new transaction in {1}", "{0} new transactions in {1}", fresh.size, book.name)
             text = fresh.take(5).joinToString("\n") {
-                "${it.createdByName}: ${it.title.ifBlank { book.category(it.categoryId).name }} " +
+                "${it.createdByName}: ${it.title.ifBlank { book.category(it.categoryId).label }} " +
                     formatMoney(it.amount, book.currency)
             }
         }
@@ -126,7 +129,7 @@ class ReminderWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(c
         if (!loggedToday) {
             NotificationHelper.show(
                 applicationContext, NotificationHelper.CH_REMINDER, 4242,
-                "Log today's expenses", "Takes 10 seconds — keep your shared book up to date.",
+                tr("Log today's expenses"), tr("Takes 10 seconds — keep your shared book up to date."),
                 bookId, openAdd = true,
             )
         }

@@ -6,6 +6,7 @@ import { entryMessage, hits, help, isHowTo, systemPrompt, toolResultMessage } fr
 import {
   GENERIC_CATEGORIES, TOOL_SPECS, canonicalName, runTool, type ToolArgs, type ToolContext, type ToolResult,
 } from './assistantTools'
+import { asciiDigits, inEnglish, t } from './i18n'
 import { PAYMENT_METHODS, memberName } from './models'
 import * as Q from './quickEntry'
 import type { DraftEntry } from './quickEntry'
@@ -35,7 +36,7 @@ const reply = (text: string, more: Partial<AssistantReply> = {}): AssistantReply
 
 export async function ask(engine: LlmEngine | null, question: string, history: Turn[], ctx: ToolContext): Promise<AssistantReply> {
   const q = question.trim()
-  if (!q) return reply('Ask me about your spending, or tell me what you spent.')
+  if (!q) return reply(t('Ask me about your spending, or tell me what you spent.'))
   if (!engine) return byRules(q, ctx)
   const sure = confident(q, ctx)
   if (sure) return sure
@@ -53,7 +54,8 @@ async function withModel(engine: LlmEngine, q: string, history: Turn[], ctx: Too
   const system = systemPrompt(ctx)
   const isEntry = Q.parseEntry(q, ctx.book, ctx.myUid, ctx.today) !== null
   const turns: Turn[] = [...history.slice(-MAX_HISTORY), { fromUser: true, text: isEntry ? entryMessage(q) : q }]
-  let last: { tool: string; args: ToolArgs; result: ToolResult } | null = null
+  // `facts` is the same result in English, which is what the model reads; `result` is what people see.
+  let last: { tool: string; args: ToolArgs; result: ToolResult; facts: ToolResult } | null = null
   const lastFacts = () => (last ? reply(last.result.text, { tool: last.tool, toolArgs: last.args }) : null)
   for (let step = 0; step < MAX_STEPS; step++) {
     const raw = await engine.generate(system, turns)
@@ -67,8 +69,9 @@ async function withModel(engine: LlmEngine, q: string, history: Turn[], ctx: Too
         return reply(result.text, { draft: result.draft, tool, toolArgs: args, byModel: true })
       }
       if (tool === 'draftEntry' || result.failed) return reply(result.text, { tool, toolArgs: args, byModel: true })
-      last = { tool, args, result }
-      turns.push({ fromUser: false, text: raw.trim() }, { fromUser: true, text: toolResultMessage(tool, result) })
+      const facts = inEnglish(() => runTool(tool, args, ctx))
+      last = { tool, args, result, facts }
+      turns.push({ fromUser: false, text: raw.trim() }, { fromUser: true, text: toolResultMessage(tool, facts) })
     } else if (msg?.reply) {
       if (!last) {
         // Answered without looking anything up. Fine for app help; for a money question, use the rules.
@@ -76,7 +79,7 @@ async function withModel(engine: LlmEngine, q: string, history: Turn[], ctx: Too
         return aboutMoney ? null : reply(msg.reply, { byModel: true })
       }
       // Every number in the reply must come from the tool's result; otherwise show the result itself.
-      return grounded(msg.reply, `${last.result.text} ${JSON.stringify(last.result.data)}`)
+      return grounded(msg.reply, `${last.facts.text} ${JSON.stringify(last.facts.data)}`)
         ? reply(msg.reply, { tool: last.tool, toolArgs: last.args, byModel: true })
         : lastFacts()
     } else return lastFacts()
@@ -133,7 +136,7 @@ const NUMBER = /\d[\d,]*(?:\.\d+)?/g
 
 /** Checks that every amount in the model's reply appears in the tool result it was given. */
 export function grounded(said: string, source: string): boolean {
-  const numbers = (s: string) => (s.match(NUMBER) ?? []).map((n) => Number(n.replaceAll(',', '')))
+  const numbers = (s: string) => (asciiDigits(s).match(NUMBER) ?? []).map((n) => Number(n.replaceAll(',', '')))
   const known = new Set(numbers(source))
   // Small counts and years read naturally ("3 entries", "2026") and are low-risk.
   return numbers(said).every((n) => known.has(n) || n <= 31 || (n >= 1990 && n <= 2100))
@@ -195,11 +198,11 @@ function byRules(q: string, ctx: ToolContext): AssistantReply {
   }
   // An entry whose amount the rules can't read ("spent twelve hundred on cake") is not a question about spending.
   if (/^((i|we) )?(just )?(spent|paid|bought|got|received|earned)\b/.test(Q.normalize(q)) && !Q.looksLikeQuestion(q)) {
-    return reply('How much was it? Type the amount in digits, like “cake 1200”.')
+    return reply(t('How much was it? Type the amount in digits, like “cake 1200”.'))
   }
   const found = route(q, ctx)
   if (found) return reply(runTool(found.tool, found.args, ctx).text, { tool: found.tool, toolArgs: found.args })
-  return reply(howTo ?? 'I can tell you what you spent (“food this month?”), check budgets, show who owes whom, find entries, or add one if you type it like “lunch 350 bkash”.')
+  return reply(howTo ?? t('I can tell you what you spent (“food this month?”), check budgets, show who owes whom, find entries, or add one if you type it like “lunch 350 bkash”.'))
 }
 
 const LIST_WORDS = new Set([

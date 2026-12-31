@@ -3,6 +3,9 @@ package com.example.expensecalculator.assistant
 import com.example.expensecalculator.data.DefaultCategories
 import com.example.expensecalculator.data.PAYMENT_METHODS
 import com.example.expensecalculator.data.TxType
+import com.example.expensecalculator.util.Language
+import com.example.expensecalculator.util.asciiDigits
+import com.example.expensecalculator.util.tr
 import com.google.gson.Gson
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
@@ -57,7 +60,7 @@ class Assistant(
 
     suspend fun ask(question: String, history: List<Turn>, ctx: ToolContext): AssistantReply {
         val q = question.trim()
-        if (q.isEmpty()) return AssistantReply("Ask me about your spending, or tell me what you spent.")
+        if (q.isEmpty()) return AssistantReply(tr("Ask me about your spending, or tell me what you spent."))
         if (engine == null) return rules(q, ctx)
         if (mode == Mode.RULES_FIRST) confident(q, ctx)?.let { return it }
         val answer = try {
@@ -73,12 +76,14 @@ class Assistant(
 
     private suspend fun withModel(q: String, history: List<Turn>, ctx: ToolContext): AssistantReply? {
         val engine = engine ?: return null
-        val system = Briefing.systemPrompt(ctx)
+        val system = Language.inEnglish { Briefing.systemPrompt(ctx) }
         val turns = history.takeLast(MAX_HISTORY).toMutableList()
         turns += Turn(true, q)
         var lastTool: String? = null
         var lastArgs: Map<String, Any?> = emptyMap()
+        // The model reads the result in English; people see it in their language.
         var lastResult: ToolResult? = null
+        var lastFacts: ToolResult? = null
         repeat(MAX_STEPS) {
             val raw = engine.generate(system, turns)
             val msg = parse(raw)
@@ -94,9 +99,10 @@ class Assistant(
                     if (msg.tool == "draftEntry" || result.failed) {
                         return AssistantReply(result.text, result.draft, msg.tool, msg.args, byModel = true)
                     }
-                    lastTool = msg.tool; lastArgs = msg.args; lastResult = result
+                    val facts = Language.inEnglish { AssistantTools.run(msg.tool, msg.args, ctx) }
+                    lastTool = msg.tool; lastArgs = msg.args; lastResult = result; lastFacts = facts
                     turns += Turn(false, raw.trim())
-                    turns += Turn(true, Briefing.toolResultMessage(msg.tool, result, gson.toJson(result.data)))
+                    turns += Turn(true, Briefing.toolResultMessage(msg.tool, facts, gson.toJson(facts.data)))
                 }
                 msg?.reply != null -> {
                     val result = lastResult
@@ -106,7 +112,7 @@ class Assistant(
                         return AssistantReply(msg.reply, byModel = true)
                     }
                     // Every number in the reply must come from the tool's result; otherwise show the result itself.
-                    return if (Grounding.ok(msg.reply, result.text + " " + gson.toJson(result.data)))
+                    return if (Grounding.ok(msg.reply, lastFacts?.text + " " + gson.toJson(lastFacts?.data)))
                         AssistantReply(msg.reply, tool = lastTool, toolArgs = lastArgs, byModel = true)
                     else AssistantReply(result.text, tool = lastTool, toolArgs = lastArgs, byModel = false)
                 }
@@ -228,8 +234,7 @@ class Assistant(
         }
         Briefing.help(q)?.let { return AssistantReply(it) }
         return AssistantReply(
-            "I can tell you what you spent (“food this month?”), check budgets, show who owes whom, find entries, " +
-                "or add one if you type it like “lunch 350 bkash”.",
+            tr("I can tell you what you spent (“food this month?”), check budgets, show who owes whom, find entries, or add one if you type it like “lunch 350 bkash”."),
         )
     }
 
@@ -317,7 +322,7 @@ object Grounding {
 
     fun ok(reply: String, source: String): Boolean {
         val known = NUMBER.findAll(source).map { norm(it.value) }.toSet()
-        return NUMBER.findAll(reply).all { m ->
+        return NUMBER.findAll(asciiDigits(reply)).all { m ->
             val n = norm(m.value)
             // Small counts and years read naturally ("3 entries", "2026") and are low-risk.
             n in known || (n.toDoubleOrNull()?.let { it <= 31 || it in 1990.0..2100.0 } ?: false)

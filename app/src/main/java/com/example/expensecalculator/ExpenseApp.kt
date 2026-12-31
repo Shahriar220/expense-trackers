@@ -11,6 +11,7 @@ import com.example.expensecalculator.data.TransactionRepository
 import com.example.expensecalculator.notifications.NotificationHelper
 import com.example.expensecalculator.notifications.WorkScheduler
 import com.example.expensecalculator.security.AppLock
+import com.example.expensecalculator.util.Language
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
@@ -54,7 +55,9 @@ class ExpenseApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this, appScope)
-        NotificationHelper.createChannels(this)
+        Language.apply(this)
+        Language.onChange = ::onLanguageChange
+        onLanguageChange()
         AppLock.install()
         // Keep the lock's settings in sync without blocking start-up.
         appScope.launch {
@@ -70,6 +73,12 @@ class ExpenseApp : Application() {
                 WorkScheduler.scheduleReminder(this@ExpenseApp, s.dailyReminder, s.reminderHour, s.reminderMinute)
             }
         }
+    }
+
+    /** What others show for the app: notification channels in the system settings, and Firebase's sign-in emails. */
+    private fun onLanguageChange() {
+        NotificationHelper.createChannels(this)
+        if (container.firebaseReady) FirebaseAuth.getInstance().setLanguageCode(Language.current.code)
     }
 }
 
