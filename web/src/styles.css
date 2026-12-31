@@ -220,6 +220,9 @@ textarea.input { height: auto; padding: 12px 14px; resize: vertical; min-height:
 button.role-chip { cursor: pointer; }
 button.role-chip:hover { background: color-mix(in srgb, var(--primary) 22%, transparent); }
 .banner { display: flex; gap: 12px; align-items: center; padding: 14px 16px; border-radius: 16px; background: var(--surface-2); color: var(--on-2); font-size: 14px; }
+.banner.voice { padding: 8px 14px 8px 8px; }
+.icon-btn.mic { color: var(--primary); }
+.icon-btn.mic.on { background: var(--expense); color: var(--on-primary); }
 .banner.warn { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--on); }
 
 /* ------------------------------------------------------------------ sheets */
@@ -369,3 +372,19 @@ a.btn { text-decoration: none; }
 .notes-view { line-height: 1.5; font-size: 14.5px; word-break: break-word; }
 .notes-view p { margin: 0; }
 .notes-view.card { padding: 12px 14px; }
+
+/* ------------------------------------------------------------------ assistant */
+.assistant { min-height: calc(100dvh - 144px); }
+.chat { flex: 1; display: flex; flex-direction: column; gap: 10px; }
+.msg { display: flex; flex-direction: column; gap: 8px; align-self: flex-start; max-width: min(440px, 88%); }
+.msg > p { padding: 10px 14px; border-radius: 18px 18px 18px 4px; background: var(--surface-3); white-space: pre-line; overflow-wrap: anywhere; }
+.msg.mine { align-self: flex-end; }
+.msg.mine > p { background: color-mix(in srgb, var(--primary) 18%, var(--surface)); border-radius: 18px 18px 4px 18px; }
+.chat-end { scroll-margin-bottom: 110px; }
+.composer {
+  position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 4px; padding: 6px;
+  background: var(--surface); border: 1px solid var(--outline); border-radius: 999px; box-shadow: var(--shadow-lg);
+}
+.composer .input { border: 0; background: transparent; min-width: 0; }
+.icon-btn.send { background: var(--primary); color: var(--on-primary); }
+.icon-btn.send:disabled { opacity: .4; }

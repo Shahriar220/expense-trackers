@@ -20,7 +20,7 @@ object QuickEntry {
     /** Words that describe the entry but aren't its title. */
     private val FILLER = setOf(
         "spent", "spend", "paid", "pay", "bought", "buy", "for", "on", "with", "via", "by", "using", "from", "to", "at", "in",
-        "tk", "taka", "bdt", "usd", "dollar", "dollars", "rs", "inr", "add", "added", "log", "record", "an", "a", "the", "my",
+        "tk", "taka", "টাকা", "bdt", "usd", "dollar", "dollars", "rs", "inr", "add", "added", "log", "record", "an", "a", "the", "my",
         "i", "of", "and", "expense", "income", "got", "received", "receive", "earned", "today", "yesterday", "tonight",
         "this", "morning", "evening", "last", "ago", "day", "days", "before", "cash", "card", "bank", "transfer",
         "bkash", "nagad", "rocket", "upay", "k", "lakh", "lac", "thousand", "please", "just", "around", "about",

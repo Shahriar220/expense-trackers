@@ -229,10 +229,21 @@ class AssistantTest {
         assertEquals(200000.0, Resolve.amount("2 lakh")!!, 0.0)
         assertEquals(350.0, Resolve.amount("৩৫০ টাকা")!!, 0.0)
         assertEquals(800.0, Resolve.amount("on 5 dec movie 800")!!, 0.0)
+        assertEquals(1200.0, Resolve.amount("fuel 1200tk")!!, 0.0)
+        assertEquals(350.0, Resolve.amount("৩৫০টাকা")!!, 0.0)
+        assertEquals(300.0, Resolve.amount("5kg rice 300")!!, 0.0)
         assertEquals("Mobile banking", Resolve.paymentMethod("paid with bKash"))
         assertNull(Resolve.paymentMethod("nothing"))
         assertEquals(TxType.INCOME, QuickEntry.parse("salary 85000", EvalSet.home, "a", today)?.type)
         assertNull(QuickEntry.parse("did I spend more than 5000?", EvalSet.home, "a", today))
+    }
+
+    @Test fun spokenSentencesFillADraft() {
+        val lunch = QuickEntry.parse("I spent 350 taka on lunch yesterday.", EvalSet.home, "a", today)!!
+        assertEquals("Lunch", lunch.title)
+        assertEquals("food", lunch.categoryId)
+        assertEquals(today.minusDays(1), lunch.date)
+        assertEquals("রিকশা ভাড়া", QuickEntry.parse("রিকশা ভাড়া ৫০ টাকা", EvalSet.home, "a", today)!!.title)
     }
 
     @Test fun emojiAreRemovedBeforeReachingTheModel() {

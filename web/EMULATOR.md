@@ -16,3 +16,9 @@ Emulator data is wiped when the emulators stop.
 |---|---|---|
 | Owner | owner@example.test | any password, 6+ characters |
 | Second member | partner@example.test | any password, 6+ characters |
+
+## The assistant (Hisab)
+
+Works with the emulators. The built-in rules answer without any setup. The optional model (Gemma 4 E2B, 2.3 GB)
+needs Chrome or Edge on a computer with WebGPU; it is downloaded from Hugging Face and its runtime from jsDelivr,
+then runs in the browser. There is no API key and nothing to pay for.

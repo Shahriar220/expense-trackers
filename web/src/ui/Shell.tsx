@@ -1,6 +1,7 @@
-import { ChartPie, House, ListChecks, Plus, Receipt, Scale, Settings } from 'lucide-react'
+import { ChartPie, House, ListChecks, Plus, Receipt, Scale, Settings, Sparkles } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
+import { ASSISTANT_NAME } from '../core/assistantBriefing'
 import { canAddAnything } from '../core/models'
 import { useApp } from '../state/app'
 import { AppLogo } from './components/ui'
@@ -17,12 +18,13 @@ export function Shell({ children }: { children: ReactNode }) {
   const nav = useNavigate()
   const { pathname } = useLocation()
   const canAdd = !!book && canAddAnything(book, uid)
-  // The add/edit screen has its own Save button at the bottom; keep the bar out of its way.
-  const editing = pathname === '/add' || pathname.startsWith('/tx/')
+  // The add/edit screen has its own Save button at the bottom, and the assistant its text box; keep the bar out of its way.
+  const editing = pathname === '/add' || pathname === '/assistant' || pathname.startsWith('/tx/')
   const active = (p: string) => (p === '/' ? pathname === '/' : pathname.startsWith(p))
   // The wide-screen sidebar has room for more than the phone tab bar.
   const tasksTab = { path: '/tasks', label: 'Tasks', icon: ListChecks }
-  const side = [...TABS.slice(0, 3), tasksTab, ...(book?.splitMode ? [{ path: '/balances', label: 'Balances', icon: Scale }] : []), TABS[3]]
+  const assistantTab = { path: '/assistant', label: ASSISTANT_NAME, icon: Sparkles }
+  const side = [...TABS.slice(0, 3), assistantTab, tasksTab, ...(book?.splitMode ? [{ path: '/balances', label: 'Balances', icon: Scale }] : []), TABS[3]]
 
   return (
     <div className="shell">

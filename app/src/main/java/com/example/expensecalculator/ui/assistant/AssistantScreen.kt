@@ -1,12 +1,6 @@
 package com.example.expensecalculator.ui.assistant
 
-import android.content.ActivityNotFoundException
 import com.example.expensecalculator.assistant.ASSISTANT_NAME
-import android.content.Intent
-import android.speech.RecognizerIntent
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -68,7 +62,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -85,6 +78,7 @@ import com.example.expensecalculator.data.TxType
 import com.example.expensecalculator.ui.MainViewModel
 import com.example.expensecalculator.ui.components.AppCard
 import com.example.expensecalculator.ui.components.CategoryBadge
+import com.example.expensecalculator.ui.components.rememberSpeechInput
 import com.example.expensecalculator.util.formatMoney
 import com.example.expensecalculator.util.friendlyLabel
 
@@ -127,10 +121,7 @@ fun AssistantScreen(vm: MainViewModel, onBack: () -> Unit, onReviewDraft: () -> 
         input = ""
     }
 
-    val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
-        r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { send(it) }
-    }
-    val context = LocalContext.current
+    val speak = rememberSpeechInput("Ask, or say what you spent", ::send)
 
     if (setup) ModelSetupDialog(vm, onDismiss = { setup = false })
 
@@ -198,17 +189,7 @@ fun AssistantScreen(vm: MainViewModel, onBack: () -> Unit, onReviewDraft: () -> 
                 keyboardActions = KeyboardActions(onSend = { send(input) }),
             )
             if (input.isBlank()) {
-                IconButton(onClick = {
-                    val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                        .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                        .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-                        .putExtra(RecognizerIntent.EXTRA_PROMPT, "Ask, or say what you spent")
-                    try {
-                        speech.launch(i)
-                    } catch (e: ActivityNotFoundException) {
-                        Toast.makeText(context, "Voice input isn't available on this phone.", Toast.LENGTH_SHORT).show()
-                    }
-                }) { Icon(Icons.Filled.Mic, "Speak") }
+                IconButton(onClick = speak) { Icon(Icons.Filled.Mic, "Speak") }
             } else {
                 IconButton(onClick = { send(input) }, enabled = !busy) { Icon(Icons.AutoMirrored.Filled.Send, "Send") }
             }

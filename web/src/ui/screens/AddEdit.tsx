@@ -1,6 +1,6 @@
 import { ArrowLeft, Lock, Minus, Plus, Repeat, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { round2, shareOf } from '../../core/analytics'
 import { fullLabel, todayIso } from '../../core/dates'
 import { evaluate, formatMoney, parseAmount } from '../../core/format'
@@ -9,14 +9,19 @@ import {
   memberName, nextDate, people as bookPeople, settledTo,
   type Book, type Frequency, type Person, type SplitType, type Transaction, type TxType,
 } from '../../core/models'
+import { parseEntry, type DraftEntry } from '../../core/quickEntry'
 import { ROLES } from '../../core/roles'
+import { speechSupported } from '../../data/speech'
 import { useApp, useBook } from '../../state/app'
 import { Avatar, CategoryIcon, Confirm, Empty, Switch } from '../components/ui'
+import { VoiceButton } from '../components/VoiceButton'
 
 export default function AddEdit() {
   const { id } = useParams()
   const { rangeTxs, allTxs } = useApp()
   const b = useBook()
+  // An entry prepared elsewhere: nav('/add', { state: { draft } }). It only fills the form.
+  const draft = (useLocation().state as { draft?: DraftEntry } | null)?.draft ?? null
   const existing = id ? rangeTxs?.find((t) => t.id === id) ?? allTxs?.find((t) => t.id === id) ?? null : null
   if (id && !existing) {
     return rangeTxs === null || (b.splitMode && allTxs === null)
@@ -25,13 +30,13 @@ export default function AddEdit() {
   }
   if (existing?.type === 'settlement') return <SettlementDetail b={b} tx={existing} />
   // Keyed by book too: if the book changes (another tab, a notification link) the form starts fresh.
-  return <Editor key={`${b.id}/${existing?.id ?? 'new'}`} b={b} existing={existing} />
+  return <Editor key={`${b.id}/${existing?.id ?? 'new'}`} b={b} existing={existing} draft={existing ? null : draft} />
 }
 
 const trimNum = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(2))
 
-function Editor({ b, existing }: { b: Book; existing: Transaction | null }) {
-  const { uid, saveTransaction, deleteTransaction, saveRule } = useApp()
+function Editor({ b, existing, draft }: { b: Book; existing: Transaction | null; draft: DraftEntry | null }) {
+  const { uid, saveTransaction, deleteTransaction, saveRule, send } = useApp()
   const nav = useNavigate()
   const me = uid ?? ''
   const people = bookPeople(b)
@@ -41,19 +46,21 @@ function Editor({ b, existing }: { b: Book; existing: Transaction | null }) {
   const mayDelete = !!existing && canDelete(b, me, existing)
   const canRecurring = can(b, me, 'manageBook')
 
-  const [type, setType] = useState<TxType>(existing?.type ?? (!canExpense && canIncome ? 'income' : 'expense'))
-  const [amountText, setAmountText] = useState(existing ? trimNum(existing.amount) : '')
-  const [title, setTitle] = useState(existing?.title ?? '')
-  const [categoryId, setCategoryId] = useState<string | null>(existing?.categoryId ?? null)
+  const [type, setType] = useState<TxType>(existing?.type ?? draft?.type ?? (!canExpense && canIncome ? 'income' : 'expense'))
+  const [amountText, setAmountText] = useState(existing ? trimNum(existing.amount) : draft ? trimNum(draft.amount) : '')
+  const [title, setTitle] = useState(existing?.title ?? draft?.title ?? '')
+  const [categoryId, setCategoryId] = useState<string | null>(existing?.categoryId ?? draft?.categoryId ?? null)
   const [note, setNote] = useState(existing?.note ?? '')
-  const [payment, setPayment] = useState(existing?.paymentMethod ?? PAYMENT_METHODS[0])
-  const [date, setDate] = useState(existing?.date ?? todayIso())
-  const [paidBy, setPaidBy] = useState(existing?.paidBy ?? me)
+  const [payment, setPayment] = useState(existing?.paymentMethod ?? draft?.paymentMethod ?? PAYMENT_METHODS[0])
+  const [date, setDate] = useState(existing?.date ?? draft?.date ?? todayIso())
+  const [paidBy, setPaidBy] = useState(existing?.paidBy ?? draft?.paidBy ?? me)
   const [recurring, setRecurring] = useState(false)
   const [frequency, setFrequency] = useState<Frequency>('monthly')
   const [split, setSplit] = useState(() => initialSplit(people, existing))
   const [error, setError] = useState<string | null>(null)
   const [confirmDelete, setConfirmDelete] = useState(false)
+  /** The words heard so far while the microphone is on; null when it's off. */
+  const [hearing, setHearing] = useState<string | null>(null)
 
   const amount = evaluate(amountText)
   const cats = categories(b).filter((c) => c.forIncome === (type === 'income') || c.id === 'other')
@@ -81,6 +88,23 @@ function Editor({ b, existing }: { b: Book; existing: Transaction | null }) {
     back()
   }
 
+  /** Fills the form from a spoken sentence. Nothing is saved until the user taps Save. */
+  const fillFrom = (text: string) => {
+    const d = parseEntry(text, b, me, todayIso())
+    if (!d) {
+      setTitle(text)
+      send("Didn't hear an amount. Type it, or say something like “lunch 350”.")
+      return
+    }
+    if (kinds.includes(d.type)) { setType(d.type); setCategoryId(d.categoryId) }
+    setAmountText(trimNum(d.amount))
+    setTitle(d.title)
+    setPayment(d.paymentMethod)
+    setDate(d.date)
+    setPaidBy(d.paidBy ?? me)
+    setError(null)
+  }
+
   const accent = type === 'income' ? 'var(--income)' : 'var(--expense)'
 
   return (
@@ -92,6 +116,12 @@ function Editor({ b, existing }: { b: Book; existing: Transaction | null }) {
       </header>
 
       <form className="card stack" style={{ gap: 18 }} onSubmit={(e) => { e.preventDefault(); save() }}>
+        {!existing && speechSupported && (
+          <div className="banner voice">
+            <VoiceButton onText={fillFrom} onInterim={setHearing} />
+            <span aria-live="polite">{hearing === null ? 'Say it: “lunch 350 taka yesterday”' : hearing || 'Listening…'}</span>
+          </div>
+        )}
         <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, display: 'contents' }}>
           {kinds.length > 1 && (
             <div className={`segmented ${type}`} role="tablist">
