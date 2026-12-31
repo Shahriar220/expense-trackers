@@ -13,8 +13,11 @@ service cloud.firestore {
 
     function signedIn() { return request.auth != null; }
     function uid() { return request.auth.uid; }
+    // Only an address the person has confirmed counts, because anyone can sign up with any address.
+    // null matches no invite.
     function myEmail() {
-      return request.auth.token.email != null ? request.auth.token.email.lower() : '';
+      return request.auth.token.get('email_verified', false) == true && request.auth.token.get('email', null) != null
+        ? request.auth.token.email.lower() : null;
     }
     // Invite roles are keyed by email with dots replaced by commas.
     function emailKey() { return myEmail().replace('\\.', ','); }

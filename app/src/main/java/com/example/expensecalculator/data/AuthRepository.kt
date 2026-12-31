@@ -42,6 +42,22 @@ class AuthRepository(
         val result = auth.createUserWithEmailAndPassword(email.trim(), password).await()
         result.user?.updateProfile(UserProfileChangeRequest.Builder().setDisplayName(name.trim()).build())?.await()
         afterSignIn()
+        runCatching { sendConfirmation() } // they can send it again from the app
+    }
+
+    /** Emails a link that proves the address is theirs. Email invites need it (see firestore.rules). */
+    suspend fun sendConfirmation() {
+        auth.currentUser?.sendEmailVerification()?.await()
+    }
+
+    /** Whether the address is confirmed, with a sign-in token that says so, which the rules read. */
+    suspend fun emailConfirmed(user: FirebaseUser): Boolean {
+        if (!user.isEmailVerified) runCatching { user.reload().await() }
+        if (!user.isEmailVerified) return false
+        runCatching {
+            if (user.getIdToken(false).await().claims["email_verified"] != true) user.getIdToken(true).await()
+        }
+        return true
     }
 
     suspend fun sendPasswordReset(email: String) {

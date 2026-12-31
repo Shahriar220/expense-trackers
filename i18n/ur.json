@@ -992,5 +992,12 @@
  "{0} transactions · net {1}": {
   "one": "{0} لین دین · خالص {1}",
   "other": "{0} لین دین · خالص {1}"
- }
+ },
+ "Expecting an email invite?": "ای میل سے دعوت آنی ہے؟",
+ "Confirm that {0} is yours to see invites sent to it. Invite codes work without this.": "تصدیق کریں کہ {0} آپ کا ہے، پھر اس پر بھیجی گئی دعوتیں نظر آئیں گی۔ دعوتی کوڈ کے لیے یہ ضروری نہیں۔",
+ "I've confirmed it": "تصدیق کر دی",
+ "Send link": "لنک بھیجیں",
+ "Email sent to {0}. Open the link in it, then come back here.": "{0} پر ای میل بھیج دی گئی۔ اس میں موجود لنک کھولیں، پھر یہاں واپس آئیں۔",
+ "Email confirmed": "ای میل کی تصدیق ہو گئی",
+ "Not confirmed yet. Open the link in the email first.": "ابھی تصدیق نہیں ہوئی۔ پہلے ای میل میں موجود لنک کھولیں۔"
 }

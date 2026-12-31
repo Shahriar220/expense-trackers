@@ -992,5 +992,12 @@
  "{0} transactions · net {1}": {
   "one": "{0} transacción · neto {1}",
   "other": "{0} transacciones · neto {1}"
- }
+ },
+ "Expecting an email invite?": "¿Esperas una invitación por correo?",
+ "Confirm that {0} is yours to see invites sent to it. Invite codes work without this.": "Confirma que {0} es tuyo para ver las invitaciones enviadas a esa dirección. Los códigos de invitación funcionan sin esto.",
+ "I've confirmed it": "Ya lo confirmé",
+ "Send link": "Enviar enlace",
+ "Email sent to {0}. Open the link in it, then come back here.": "Correo enviado a {0}. Abre el enlace que contiene y vuelve aquí.",
+ "Email confirmed": "Correo confirmado",
+ "Not confirmed yet. Open the link in the email first.": "Aún no está confirmado. Abre primero el enlace del correo."
 }

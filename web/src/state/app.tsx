@@ -42,6 +42,8 @@ function useAppState() {
   const [books, setBooks] = useState<Book[] | null>(null)
   const [booksError, setBooksError] = useState<string | null>(null)
   const [invites, setInvites] = useState<Book[]>([])
+  /** Whether this account's email address is confirmed; null while checking. */
+  const [emailOk, setEmailOk] = useState<boolean | null>(null)
   const [month, setMonth] = useState(currentMonth())
   const [rangeTxs, setRangeTxs] = useState<Transaction[] | null>(null)
   const [allTxs, setAllTxs] = useState<Transaction[] | null>(null)
@@ -72,9 +74,17 @@ function useAppState() {
   }, [user])
 
   useEffect(() => {
+    setEmailOk(null)
     if (!user?.email) return
-    return repo.observeInvites(user.email, setInvites)
+    let current = true
+    auth.emailConfirmed(user).then((ok) => { if (current) setEmailOk(ok) })
+    return () => { current = false }
   }, [user])
+
+  useEffect(() => {
+    if (!user?.email || !emailOk) return
+    return repo.observeInvites(user.email, setInvites)
+  }, [user, emailOk])
 
   // A notification link like /?book=ID opens that book.
   useEffect(() => {
@@ -427,6 +437,23 @@ function useAppState() {
       },
 
       // ---- account
+      sendConfirmation() {
+        run(null, async () => {
+          const u = cur().user
+          if (!u) return
+          await auth.sendConfirmation(u)
+          send(t('Email sent to {0}. Open the link in it, then come back here.', u.email ?? ''))
+        })
+      },
+      checkConfirmation() {
+        run(null, async () => {
+          const u = cur().user
+          if (!u) return
+          const ok = await auth.emailConfirmed(u)
+          setEmailOk(ok)
+          send(ok ? t('Email confirmed') : t('Not confirmed yet. Open the link in the email first.'))
+        })
+      },
       updateName(name: string) {
         run(t('Name updated'), async () => {
           const u = cur().user
@@ -445,7 +472,7 @@ function useAppState() {
   }, [latest, send])
 
   return {
-    user, uid, books, booksError, invites, book, month, rangeTxs, monthTxs, allTxs, balances, rules, tasks,
+    user, uid, books, booksError, invites, emailOk, book, month, rangeTxs, monthTxs, allTxs, balances, rules, tasks,
     toasts, send, dismissToast, ...actions,
   }
 }

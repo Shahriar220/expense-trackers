@@ -104,6 +104,9 @@ fun BookSwitcherSheet(
     myUid: String? = null,
     invites: List<Book> = emptyList(),
     onAcceptInvite: (Book) -> Unit = {},
+    unconfirmedEmail: String? = null,
+    onSendConfirmation: () -> Unit = {},
+    onCheckConfirmation: () -> Unit = {},
 ) {
     AppSheet(
         title = tr("Your books"),
@@ -117,6 +120,10 @@ fun BookSwitcherSheet(
                 Spacer(Modifier.height(8.dp))
             }
             SheetLabel(tr("Books"))
+        }
+        unconfirmedEmail?.let {
+            ConfirmEmailCard(it, onSendConfirmation, onCheckConfirmation)
+            Spacer(Modifier.height(12.dp))
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             books.forEach { b ->
@@ -136,6 +143,25 @@ fun BookSwitcherSheet(
                 modifier = Modifier.weight(1f).height(52.dp), shape = MaterialTheme.shapes.medium,
             ) {
                 Icon(Icons.Filled.GroupAdd, null); Spacer(Modifier.width(8.dp)); Text(tr("Join"))
+            }
+        }
+    }
+}
+
+/** Shown until the account's email address is confirmed: email invites stay hidden until then. */
+@Composable
+fun ConfirmEmailCard(email: String, onSend: () -> Unit, onCheck: () -> Unit) {
+    AppCard {
+        Column {
+            Text(tr("Expecting an email invite?"), style = MaterialTheme.typography.titleSmall)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                tr("Confirm that {0} is yours to see invites sent to it. Invite codes work without this.", email),
+                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Row(Modifier.align(Alignment.End)) {
+                TextButton(onClick = onCheck) { Text(tr("I've confirmed it")) }
+                TextButton(onClick = onSend) { Text(tr("Send link")) }
             }
         }
     }

@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
@@ -81,8 +82,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         if (u == null) flowOf(null) else c.books.observeMyBooks(u.uid).map<List<Book>, List<Book>?> { it }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    val invites: StateFlow<List<Book>> = user.flatMapLatest { u ->
-        val email = u?.email
+    private val emailChecks = MutableStateFlow(0)
+
+    /** Whether this account's email address is confirmed; null while checking. */
+    val emailConfirmed: StateFlow<Boolean?> = combine(user, emailChecks) { u, _ -> u }
+        .mapLatest<FirebaseUser?, Boolean?> { u -> u?.let { c.auth.emailConfirmed(it) } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    val invites: StateFlow<List<Book>> = combine(user, emailConfirmed) { u, ok -> u?.email.takeIf { ok == true } }.flatMapLatest { email ->
         if (email.isNullOrBlank()) flowOf(emptyList()) else c.books.observeInvites(email)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
@@ -355,6 +362,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun declineInvite(book: Book) = launchCatching(tr("Invite declined")) {
         val u = user.value ?: return@launchCatching
         c.books.declineInvite(u, book.id)
+    }
+
+    fun sendConfirmation() = launchCatching {
+        val u = user.value ?: return@launchCatching
+        c.auth.sendConfirmation()
+        send(tr("Email sent to {0}. Open the link in it, then come back here.", u.email.orEmpty()))
+    }
+
+    fun checkConfirmation() = launchCatching {
+        val u = user.value ?: return@launchCatching
+        val ok = c.auth.emailConfirmed(u)
+        if (ok) emailChecks.value++
+        send(if (ok) tr("Email confirmed") else tr("Not confirmed yet. Open the link in the email first."))
     }
 
     fun inviteEmail(email: String, access: Access) =
