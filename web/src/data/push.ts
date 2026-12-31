@@ -5,6 +5,7 @@
 import { deleteToken, getMessaging, getToken, isSupported } from 'firebase/messaging'
 import { fbAuth, firebaseApp, useEmulator, vapidKey } from './firebase'
 import { addPushToken, removePushToken } from './repo'
+import { t } from '../core/i18n'
 
 export const notificationsSupported = () => typeof Notification !== 'undefined'
 export const pushConfigured = () => Boolean(vapidKey) && !useEmulator
@@ -29,11 +30,11 @@ async function registration() {
 
 /** Registers this browser for push. Returns an error sentence, or null when it worked. */
 export async function enablePush(): Promise<string | null> {
-  if (!pushConfigured()) return 'Web push is not set up yet (needs the Web Push key in the site settings).'
-  if (!(await isSupported())) return "This browser doesn't support web push."
-  if (!(await askPermission())) return 'Notifications are blocked for this site. Allow them in the browser settings.'
+  if (!pushConfigured()) return t('Web push is not set up yet (needs the Web Push key in the site settings).')
+  if (!(await isSupported())) return t("This browser doesn't support web push.")
+  if (!(await askPermission())) return t('Notifications are blocked for this site. Allow them in the browser settings.')
   const uid = fbAuth().currentUser?.uid
-  if (!uid) return 'Sign in first.'
+  if (!uid) return t('Sign in first.')
   const token = await getToken(getMessaging(firebaseApp()), { vapidKey, serviceWorkerRegistration: await registration() })
   await addPushToken(uid, token)
   localStorage.setItem('expense-tracker.pushToken', token)

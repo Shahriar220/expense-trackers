@@ -50,6 +50,8 @@ import com.example.expensecalculator.data.Permission
 import com.example.expensecalculator.data.Role
 import com.example.expensecalculator.ui.components.AppSheet
 import com.example.expensecalculator.ui.components.SheetLabel
+import com.example.expensecalculator.util.Language
+import com.example.expensecalculator.util.tr
 
 fun roleIcon(role: Role): ImageVector = when (role) {
     Role.OWNER -> Icons.Filled.Star
@@ -78,28 +80,31 @@ fun RoleChip(role: Role, onClick: (() -> Unit)? = null) {
         Icon(roleIcon(role), null, Modifier.size(14.dp), tint = fg)
         Spacer(Modifier.width(4.dp))
         Text(role.label, style = MaterialTheme.typography.labelMedium, color = fg)
-        if (onClick != null) Icon(Icons.Filled.ExpandMore, "Change role", Modifier.size(16.dp), tint = fg)
+        if (onClick != null) Icon(Icons.Filled.ExpandMore, tr("Change role"), Modifier.size(16.dp), tint = fg)
     }
 }
 
 /** One-line summary of what an access level allows. */
 fun Access.summary(): String {
-    if (perms.isEmpty()) return "View only"
-    fun part(name: String, list: List<Permission>): String? {
+    if (perms.isEmpty()) return tr("View only")
+    fun part(name: String, allText: String, list: List<Permission>): String? {
         val has = list.filter { it in perms }
         return when {
             has.isEmpty() -> null
-            has.size == 3 -> "$name: all"
-            else -> "$name: " + has.joinToString("/") { it.label.substringBefore(' ').lowercase() }
+            has.size == 3 -> allText
+            else -> "$name: " + has.joinToString(", ") { it.label.lowercase(Language.locale()) }
         }
     }
     return listOfNotNull(
-        part("Expenses", Permission.EXPENSE),
-        part("Income", Permission.INCOME),
-        "manages book".takeIf { Permission.MANAGE_BOOK in perms },
-        "manages members".takeIf { Permission.MANAGE_MEMBERS in perms },
+        part(tr("expenses"), tr("all expenses"), Permission.EXPENSE),
+        part(tr("income"), tr("all income"), Permission.INCOME),
+        tr("book settings").takeIf { Permission.MANAGE_BOOK in perms },
+        tr("members").takeIf { Permission.MANAGE_MEMBERS in perms },
     ).joinToString(" · ")
 }
+
+/** What the button of the role sheet does. */
+enum class RoleAction { INVITE, JOIN, SAVE }
 
 /** Pick a preset role or exact permissions. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -108,7 +113,7 @@ fun RoleSheet(
     title: String,
     subtitle: String?,
     initial: Access,
-    confirmLabel: String,
+    action: RoleAction,
     onConfirm: (Access) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -153,7 +158,7 @@ fun RoleSheet(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text(
-                    if (role == Role.CUSTOM) "Custom permissions" else "Customize permissions",
+                    if (role == Role.CUSTOM) tr("Custom permissions") else tr("Customize permissions"),
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Text(
@@ -165,11 +170,11 @@ fun RoleSheet(
         }
         AnimatedVisibility(showCustom) {
             Column {
-                PermGroup("Expenses", Permission.EXPENSE, perms) { perms = it }
-                PermGroup("Income", Permission.INCOME, perms) { perms = it }
-                PermGroup("Book", Permission.BOOK, perms) { perms = it }
+                PermGroup(tr("Expenses"), Permission.EXPENSE, perms) { perms = it }
+                PermGroup(tr("Income"), Permission.INCOME, perms) { perms = it }
+                PermGroup(tr("Book"), Permission.BOOK, perms) { perms = it }
                 Text(
-                    "Anyone who can add income or expenses can always edit and delete the entries they added themselves.",
+                    tr("Anyone who can add income or expenses can always edit and delete the entries they added themselves."),
                     style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
                     modifier = Modifier.padding(start = 4.dp, top = 8.dp),
                 )
@@ -180,7 +185,11 @@ fun RoleSheet(
         Button(
             onClick = { onConfirm(Access(role, perms)); close() },
             modifier = Modifier.fillMaxWidth().height(54.dp), shape = MaterialTheme.shapes.medium,
-        ) { Text("$confirmLabel as ${role.label}", style = MaterialTheme.typography.titleMedium) }
+        ) { Text(when (action) {
+                RoleAction.INVITE -> tr("Invite as {0}", role.label)
+                RoleAction.JOIN -> tr("Join as {0}", role.label)
+                RoleAction.SAVE -> tr("Save as {0}", role.label)
+            }, style = MaterialTheme.typography.titleMedium) }
     }
 }
 

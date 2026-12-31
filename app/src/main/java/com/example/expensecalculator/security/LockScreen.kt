@@ -48,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.expensecalculator.ui.theme.LocalHeroGradient
 import com.example.expensecalculator.ui.theme.LightStatusBarIcons
+import com.example.expensecalculator.util.tr
 
 /** Full-screen lock shown over the whole app until the user verifies. */
 @Composable
@@ -62,7 +63,7 @@ fun LockScreen(userName: String, onSignOut: () -> Unit) {
         val a = activity ?: return
         error = null
         AppLock.prompt(
-            a, "Unlock Expense Tracker", if (usesFingerprint) "Touch the fingerprint sensor" else "Enter your phone's PIN",
+            a, tr("Unlock Expense Tracker"), if (usesFingerprint) tr("Touch the fingerprint sensor") else tr("Enter your phone's PIN"),
             onSuccess = { AppLock.unlock() },
             onError = { error = it },
         )
@@ -101,13 +102,13 @@ fun LockScreen(userName: String, onSignOut: () -> Unit) {
                 )
             }
             Spacer(Modifier.height(28.dp))
-            Text("Welcome back, ${userName.substringBefore(' ')}", color = Color.White, style = MaterialTheme.typography.headlineSmall)
+            Text(tr("Welcome back, {0}", userName.substringBefore(' ')), color = Color.White, style = MaterialTheme.typography.headlineSmall)
             Spacer(Modifier.height(8.dp))
             Text(
                 when (availability) {
                     AppLock.Availability.READY ->
-                        if (usesFingerprint) "Use your fingerprint to open your expenses." else "Use your phone's PIN to open your expenses."
-                    else -> "This phone no longer has a screen lock or fingerprint set up. Set one up to unlock, or sign out."
+                        if (usesFingerprint) tr("Use your fingerprint to open your expenses.") else tr("Use your phone's PIN to open your expenses.")
+                    else -> tr("This phone no longer has a screen lock or fingerprint set up. Set one up to unlock, or sign out.")
                 },
                 color = Color.White.copy(alpha = 0.85f), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.bodyLarge,
@@ -126,7 +127,7 @@ fun LockScreen(userName: String, onSignOut: () -> Unit) {
                 ) {
                     Icon(Icons.Filled.Fingerprint, null)
                     Spacer(Modifier.width(10.dp))
-                    Text("Unlock")
+                    Text(tr("Unlock"))
                 }
             } else {
                 Button(
@@ -134,10 +135,10 @@ fun LockScreen(userName: String, onSignOut: () -> Unit) {
                     colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = MaterialTheme.colorScheme.primary),
                     modifier = Modifier.fillMaxWidth().height(54.dp),
                     shape = MaterialTheme.shapes.medium,
-                ) { Text("Open security settings") }
+                ) { Text(tr("Open security settings")) }
             }
             Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onSignOut) { Text("Sign out instead", color = Color.White) }
+            TextButton(onClick = onSignOut) { Text(tr("Sign out instead"), color = Color.White) }
         }
     }
 }

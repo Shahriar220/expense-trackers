@@ -76,14 +76,17 @@ import com.example.expensecalculator.ui.components.AppSheet
 import com.example.expensecalculator.ui.components.Avatar
 import com.example.expensecalculator.ui.components.SectionTitle
 import com.example.expensecalculator.ui.components.SheetLabel
+import com.example.expensecalculator.ui.components.settledLabel
 import com.example.expensecalculator.ui.theme.LocalHeroGradient
 import com.example.expensecalculator.ui.theme.LocalMoneyColors
 import com.example.expensecalculator.util.formatMoney
 import com.example.expensecalculator.util.fullLabel
 import com.example.expensecalculator.util.parseAmount
 import kotlin.math.abs
+import com.example.expensecalculator.util.asciiDigits
+import com.example.expensecalculator.util.tr
 
-private fun Book.label(id: String, myUid: String) = if (id == myUid) "You" else memberName(id).substringBefore(' ')
+private fun Book.label(id: String, myUid: String) = if (id == myUid) tr("You") else memberName(id).substringBefore(' ')
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -111,24 +114,24 @@ fun BalancesScreen(vm: MainViewModel, onBack: () -> Unit, onOpenTx: (String) -> 
     removeGuest?.let { id ->
         AlertDialog(
             onDismissRequest = { removeGuest = null },
-            title = { Text("Remove ${b.memberName(id)}?") },
-            text = { Text("Only possible when they aren't part of any expense.") },
-            confirmButton = { TextButton({ vm.removeGuest(id); removeGuest = null }) { Text("Remove", color = MaterialTheme.colorScheme.error) } },
-            dismissButton = { TextButton({ removeGuest = null }) { Text("Cancel") } },
+            title = { Text(tr("Remove {0}?", b.memberName(id))) },
+            text = { Text(tr("Only possible when they aren't part of any expense.")) },
+            confirmButton = { TextButton({ vm.removeGuest(id); removeGuest = null }) { Text(tr("Remove"), color = MaterialTheme.colorScheme.error) } },
+            dismissButton = { TextButton({ removeGuest = null }) { Text(tr("Cancel")) } },
         )
     }
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Balances") },
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            title = { Text(tr("Balances")) },
+            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } },
             actions = {
                 IconButton(onClick = {
                     val text = summaryText(b, balances, plan, totalSpent)
                     context.startActivity(
-                        Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), "Share balances")
+                        Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text), tr("Share balances"))
                     )
-                }) { Icon(Icons.Filled.Share, "Share summary") }
+                }) { Icon(Icons.Filled.Share, tr("Share summary")) }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
@@ -139,14 +142,14 @@ fun BalancesScreen(vm: MainViewModel, onBack: () -> Unit, onOpenTx: (String) -> 
             item { BalanceHero(b, balances, myUid, totalSpent) }
 
             item {
-                SectionTitle("Settle up")
+                SectionTitle(tr("Settle up"))
                 if (plan.isEmpty()) {
                     AppCard {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.Celebration, null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(12.dp))
                             Text(
-                                if (totalSpent > 0) "Everyone is settled up." else "Add a group expense and balances show up here.",
+                                if (totalSpent > 0) tr("Everyone is settled up.") else tr("Add a group expense and balances show up here."),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                         }
@@ -159,9 +162,9 @@ fun BalancesScreen(vm: MainViewModel, onBack: () -> Unit, onOpenTx: (String) -> 
             }
 
             item {
-                SectionTitle("Everyone") {
+                SectionTitle(tr("Everyone")) {
                     if (canPeople) TextButton(onClick = { addPerson = true }) {
-                        Icon(Icons.Filled.PersonAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Add person")
+                        Icon(Icons.Filled.PersonAdd, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(tr("Add person"))
                     }
                 }
                 AppCard(padding = PaddingValues(vertical = 6.dp)) {
@@ -172,7 +175,7 @@ fun BalancesScreen(vm: MainViewModel, onBack: () -> Unit, onOpenTx: (String) -> 
                     }
                 }
                 Text(
-                    "Add friends who don't use the app by name. Only you and other members see them.",
+                    tr("Add friends who don't use the app by name. Only you and other members see them."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 8.dp, top = 6.dp),
                 )
@@ -182,19 +185,19 @@ fun BalancesScreen(vm: MainViewModel, onBack: () -> Unit, onOpenTx: (String) -> 
                 OutlinedButton(
                     onClick = { settle = Settlement(myUid, b.peopleIds.firstOrNull { it != myUid } ?: myUid, 0.0) },
                     modifier = Modifier.fillMaxWidth().height(52.dp), shape = MaterialTheme.shapes.medium,
-                ) { Icon(Icons.Filled.Handshake, null); Spacer(Modifier.width(8.dp)); Text("Record a payment") }
+                ) { Icon(Icons.Filled.Handshake, null); Spacer(Modifier.width(8.dp)); Text(tr("Record a payment")) }
             }
 
             if (payments.isNotEmpty()) {
-                item { SectionTitle("Payments") }
+                item { SectionTitle(tr("Payments")) }
                 items(payments.take(20), key = { it.id }) { t ->
                     AppCard(onClick = { onOpenTx(t.id) }, padding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.Handshake, null, tint = MaterialTheme.colorScheme.primary)
                             Spacer(Modifier.width(12.dp))
                             Column(Modifier.weight(1f)) {
-                                Text("${b.label(t.paidBy, myUid)} paid ${b.label(t.settledTo ?: "", myUid)}", style = MaterialTheme.typography.titleSmall)
-                                Text("${t.date.fullLabel()} · ${t.paymentMethod}", style = MaterialTheme.typography.bodySmall,
+                                Text(settledLabel(t, b, myUid), style = MaterialTheme.typography.titleSmall)
+                                Text("${t.date.fullLabel()} · ${tr(t.paymentMethod)}", style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Text(formatMoney(t.amount, b.currency), style = MaterialTheme.typography.titleSmall)
@@ -216,9 +219,9 @@ private fun BalanceHero(b: Book, balances: List<PersonBalance>, myUid: String, t
     ) {
         Text(
             when {
-                net > 0.009 -> "You're owed"
-                net < -0.009 -> "You owe"
-                else -> "You're all settled up"
+                net > 0.009 -> tr("You're owed")
+                net < -0.009 -> tr("You owe")
+                else -> tr("You're all settled up")
             },
             color = Color.White.copy(alpha = 0.9f), style = MaterialTheme.typography.titleMedium,
         )
@@ -226,9 +229,9 @@ private fun BalanceHero(b: Book, balances: List<PersonBalance>, myUid: String, t
         else Text("🎉", style = MaterialTheme.typography.displaySmall)
         Spacer(Modifier.height(14.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            HeroChip("Group spent", formatMoney(totalSpent, b.currency), Modifier.weight(1f))
-            HeroChip("You paid", formatMoney(me?.paid ?: 0.0, b.currency), Modifier.weight(1f))
-            HeroChip("Your share", formatMoney(me?.share ?: 0.0, b.currency), Modifier.weight(1f))
+            HeroChip(tr("Group spent"), formatMoney(totalSpent, b.currency), Modifier.weight(1f))
+            HeroChip(tr("You paid"), formatMoney(me?.paid ?: 0.0, b.currency), Modifier.weight(1f))
+            HeroChip(tr("Your share"), formatMoney(me?.share ?: 0.0, b.currency), Modifier.weight(1f))
         }
     }
 }
@@ -255,7 +258,11 @@ private fun SettlementRow(b: Book, s: Settlement, myUid: String, onSettle: (() -
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(
-                "${b.label(s.fromUid, myUid)} ${if (s.fromUid == myUid) "pay" else "pays"} ${b.label(s.toUid, myUid)}",
+                when (myUid) {
+                    s.fromUid -> tr("You pay {0}", b.label(s.toUid, myUid))
+                    s.toUid -> tr("{0} pays you", b.label(s.fromUid, myUid))
+                    else -> tr("{0} pays {1}", b.label(s.fromUid, myUid), b.label(s.toUid, myUid))
+                },
                 style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
             Text(
@@ -268,8 +275,8 @@ private fun SettlementRow(b: Book, s: Settlement, myUid: String, onSettle: (() -
             )
         }
         if (onSettle != null) {
-            if (involvesMe) Button(onClick = onSettle, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Settle") }
-            else FilledTonalButton(onClick = onSettle, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("Settle") }
+            if (involvesMe) Button(onClick = onSettle, contentPadding = PaddingValues(horizontal = 16.dp)) { Text(tr("Settle")) }
+            else FilledTonalButton(onClick = onSettle, contentPadding = PaddingValues(horizontal = 16.dp)) { Text(tr("Settle")) }
         }
     }
 }
@@ -284,19 +291,19 @@ private fun PersonRow(b: Book, p: PersonBalance, myUid: String, onRemove: (() ->
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (p.id == myUid) "You" else p.name, style = MaterialTheme.typography.titleSmall,
+                    if (p.id == myUid) tr("You") else p.name, style = MaterialTheme.typography.titleSmall,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false),
                 )
                 if (p.isGuest) {
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "no app", style = MaterialTheme.typography.labelSmall, color = cs.onSecondaryContainer,
+                        tr("no app"), style = MaterialTheme.typography.labelSmall, color = cs.onSecondaryContainer,
                         modifier = Modifier.clip(CircleShape).background(cs.secondaryContainer).padding(horizontal = 6.dp, vertical = 1.dp),
                     )
                 }
             }
             Text(
-                "Paid ${formatMoney(p.paid, b.currency)} · Share ${formatMoney(p.share, b.currency)}",
+                tr("Paid {0} · share {1}", formatMoney(p.paid, b.currency), formatMoney(p.share, b.currency)),
                 style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
@@ -304,18 +311,18 @@ private fun PersonRow(b: Book, p: PersonBalance, myUid: String, onRemove: (() ->
         Column(horizontalAlignment = Alignment.End) {
             when {
                 p.net > 0.009 -> {
-                    Text("gets back", style = MaterialTheme.typography.labelSmall, color = money.income)
+                    Text(tr("gets back"), style = MaterialTheme.typography.labelSmall, color = money.income)
                     Text(formatMoney(p.net, b.currency), style = MaterialTheme.typography.titleSmall, color = money.income)
                 }
                 p.net < -0.009 -> {
-                    Text("owes", style = MaterialTheme.typography.labelSmall, color = money.expense)
+                    Text(tr("owes"), style = MaterialTheme.typography.labelSmall, color = money.expense)
                     Text(formatMoney(-p.net, b.currency), style = MaterialTheme.typography.titleSmall, color = money.expense)
                 }
-                else -> Text("settled", style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
+                else -> Text(tr("settled"), style = MaterialTheme.typography.labelLarge, color = cs.onSurfaceVariant)
             }
         }
         if (onRemove != null) IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
-            Icon(Icons.Outlined.Close, "Remove", Modifier.size(18.dp), tint = cs.onSurfaceVariant)
+            Icon(Icons.Outlined.Close, tr("Remove"), Modifier.size(18.dp), tint = cs.onSurfaceVariant)
         }
     }
 }
@@ -328,31 +335,31 @@ private fun SettleSheet(vm: MainViewModel, b: Book, myUid: String, initial: Sett
     var from by remember { mutableStateOf(initial.fromUid) }
     var to by remember { mutableStateOf(initial.toUid) }
     var amountText by remember {
-        mutableStateOf(if (initial.amount > 0) (if (initial.amount % 1.0 == 0.0) initial.amount.toLong().toString() else "%.2f".format(initial.amount)) else "")
+        mutableStateOf(if (initial.amount > 0) com.example.expensecalculator.util.amountText(initial.amount) else "")
     }
     var method by remember { mutableStateOf(PAYMENT_METHODS.first()) }
     var error by remember { mutableStateOf<String?>(null) }
 
     AppSheet(
-        title = "Record a payment",
-        subtitle = "Money paid back outside the app — cash, bKash, bank transfer…",
+        title = tr("Record a payment"),
+        subtitle = tr("Money paid back outside the app — cash, bKash, bank transfer…"),
         onDismiss = onDismiss,
     ) { close ->
-        SheetLabel("Who paid")
+        SheetLabel(tr("Who paid"))
         PaidByPicker(b.people, from, myUid) { from = it; error = null }
-        SheetLabel("Who received")
+        SheetLabel(tr("Who received"))
         PaidByPicker(b.people.filter { it.id != from }, to, myUid) { to = it; error = null }
-        SheetLabel("Amount")
+        SheetLabel(tr("Amount"))
         OutlinedTextField(
-            amountText, { amountText = it.filter { c -> c.isDigit() || c == '.' }; error = null },
+            amountText, { amountText = asciiDigits(it).filter { c -> c in "0123456789.," }; error = null },
             prefix = { Text(com.example.expensecalculator.util.currencySymbol(b.currency) + " ") },
             singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
             modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
             textStyle = MaterialTheme.typography.headlineSmall,
         )
-        SheetLabel("Paid with")
+        SheetLabel(tr("Paid with"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            PAYMENT_METHODS.forEach { m -> FilterChip(method == m, { method = m }, { Text(m) }) }
+            PAYMENT_METHODS.forEach { m -> FilterChip(method == m, { method = m }, { Text(tr(m)) }) }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp)) }
         Spacer(Modifier.height(20.dp))
@@ -360,15 +367,15 @@ private fun SettleSheet(vm: MainViewModel, b: Book, myUid: String, initial: Sett
             onClick = {
                 val a = parseAmount(amountText)
                 when {
-                    a == null -> error = "Enter an amount"
-                    from == to -> error = "Pick two different people"
+                    a == null -> error = tr("Enter an amount")
+                    from == to -> error = tr("Pick two different people.")
                     else -> { vm.recordSettlement(from, to, a, method); close() }
                 }
             },
             modifier = Modifier.fillMaxWidth().height(54.dp), shape = MaterialTheme.shapes.medium,
         ) {
             Icon(Icons.Filled.Handshake, null); Spacer(Modifier.width(8.dp))
-            Text("Record payment", style = MaterialTheme.typography.titleMedium)
+            Text(tr("Record payment"), style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -378,12 +385,12 @@ private fun SettleSheet(vm: MainViewModel, b: Book, myUid: String, initial: Sett
 fun AddPersonSheet(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
     var name by remember { mutableStateOf("") }
     AppSheet(
-        title = "Add a person",
-        subtitle = "For friends who don't have the app. You can split expenses with them and track what they owe.",
+        title = tr("Add a person"),
+        subtitle = tr("For friends who don't have the app. You can split expenses with them and track what they owe."),
         onDismiss = onDismiss,
     ) { close ->
         OutlinedTextField(
-            name, { name = it.take(40) }, placeholder = { Text("Name") }, singleLine = true,
+            name, { name = it.take(40) }, placeholder = { Text(tr("Name")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
         )
@@ -391,7 +398,7 @@ fun AddPersonSheet(onAdd: (String) -> Unit, onDismiss: () -> Unit) {
         Button(
             onClick = { onAdd(name.trim()); close() }, enabled = name.isNotBlank(),
             modifier = Modifier.fillMaxWidth().height(54.dp), shape = MaterialTheme.shapes.medium,
-        ) { Icon(Icons.Filled.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text("Add") }
+        ) { Icon(Icons.Filled.PersonAdd, null); Spacer(Modifier.width(8.dp)); Text(tr("Add")) }
     }
 }
 
@@ -403,16 +410,16 @@ fun SettlementDetail(vm: MainViewModel, b: Book, tx: Transaction, myUid: String,
     var confirm by remember { mutableStateOf(false) }
     if (confirm) AlertDialog(
         onDismissRequest = { confirm = false },
-        title = { Text("Delete this payment?") },
-        text = { Text("Balances will go back to how they were before it.") },
-        confirmButton = { TextButton({ vm.deleteTransaction(tx); confirm = false; onDone() }) { Text("Delete", color = MaterialTheme.colorScheme.error) } },
-        dismissButton = { TextButton({ confirm = false }) { Text("Cancel") } },
+        title = { Text(tr("Delete this payment?")) },
+        text = { Text(tr("Balances go back to how they were before it.")) },
+        confirmButton = { TextButton({ vm.deleteTransaction(tx); confirm = false; onDone() }) { Text(tr("Delete"), color = MaterialTheme.colorScheme.error) } },
+        dismissButton = { TextButton({ confirm = false }) { Text(tr("Cancel")) } },
     )
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         TopAppBar(
-            title = { Text("Payment") },
-            navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
-            actions = { if (b.canDelete(myUid, tx)) IconButton(onClick = { confirm = true }) { Icon(Icons.Filled.Delete, "Delete") } },
+            title = { Text(tr("Payment")) },
+            navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } },
+            actions = { if (b.canDelete(myUid, tx)) IconButton(onClick = { confirm = true }) { Icon(Icons.Filled.Delete, tr("Delete")) } },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
         Column(
@@ -427,13 +434,14 @@ fun SettlementDetail(vm: MainViewModel, b: Book, tx: Transaction, myUid: String,
             }
             Spacer(Modifier.height(14.dp))
             Text(
-                "${b.label(tx.paidBy, myUid)} paid ${b.label(tx.settledTo ?: "", myUid)}",
+                settledLabel(tx, b, myUid),
                 color = Color.White, style = MaterialTheme.typography.titleMedium,
             )
             Text(formatMoney(tx.amount, b.currency), color = Color.White, style = MaterialTheme.typography.displaySmall)
             Spacer(Modifier.height(6.dp))
             Text(
-                "${tx.date.fullLabel()} · ${tx.paymentMethod}" + if (tx.createdByName.isNotBlank()) " · recorded by ${if (tx.createdBy == myUid) "you" else tx.createdByName}" else "",
+                "${tx.date.fullLabel()} · ${tr(tx.paymentMethod)}" +
+                    if (tx.createdByName.isNotBlank()) " · " + tr("recorded by {0}", if (tx.createdBy == myUid) tr("you") else tx.createdByName) else "",
                 color = Color.White.copy(alpha = 0.85f), style = MaterialTheme.typography.bodySmall,
             )
         }
@@ -457,12 +465,12 @@ fun BalanceSummaryCard(b: Book, balances: List<PersonBalance>, myUid: String, on
                 ) { Icon(Icons.Filled.Handshake, null, tint = MaterialTheme.colorScheme.onPrimaryContainer) }
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Balances", style = MaterialTheme.typography.titleSmall)
+                    Text(tr("Balances"), style = MaterialTheme.typography.titleSmall)
                     Text(
                         when {
-                            net > 0.009 -> "You're owed ${formatMoney(net, b.currency)}"
-                            net < -0.009 -> "You owe ${formatMoney(-net, b.currency)}"
-                            else -> "You're all settled up"
+                            net > 0.009 -> tr("You're owed {0}", formatMoney(net, b.currency))
+                            net < -0.009 -> tr("You owe {0}", formatMoney(-net, b.currency))
+                            else -> tr("You're all settled up")
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = when {
@@ -472,13 +480,13 @@ fun BalanceSummaryCard(b: Book, balances: List<PersonBalance>, myUid: String, on
                         },
                     )
                 }
-                TextButton(onClick = onOpen) { Text("Settle up") }
+                TextButton(onClick = onOpen) { Text(tr("Settle up")) }
             }
             plan.forEach { s ->
                 val iOwe = s.fromUid == myUid
                 Text(
-                    if (iOwe) "You owe ${b.memberName(s.toUid)} ${formatMoney(s.amount, b.currency)}"
-                    else "${b.memberName(s.fromUid)} owes you ${formatMoney(s.amount, b.currency)}",
+                    if (iOwe) tr("You owe {0} {1}", b.memberName(s.toUid), formatMoney(s.amount, b.currency))
+                    else tr("{0} owes you {1}", b.memberName(s.fromUid), formatMoney(s.amount, b.currency)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 52.dp, top = 4.dp),
                 )
@@ -488,22 +496,22 @@ fun BalanceSummaryCard(b: Book, balances: List<PersonBalance>, myUid: String, on
 }
 
 private fun summaryText(b: Book, balances: List<PersonBalance>, plan: List<Settlement>, total: Double): String = buildString {
-    appendLine("${b.emoji} ${b.name} — balances")
-    appendLine("Total spent: ${formatMoney(total, b.currency)}")
+    appendLine("${b.emoji} ${b.name} — ${tr("Balances")}")
+    appendLine(tr("Total spent: {0}", formatMoney(total, b.currency)))
     appendLine()
     balances.forEach { p ->
         val state = when {
-            p.net > 0.009 -> "gets back ${formatMoney(p.net, b.currency)}"
-            p.net < -0.009 -> "owes ${formatMoney(-p.net, b.currency)}"
-            else -> "settled"
+            p.net > 0.009 -> tr("gets back {0}", formatMoney(p.net, b.currency))
+            p.net < -0.009 -> tr("owes {0}", formatMoney(-p.net, b.currency))
+            else -> tr("settled")
         }
-        appendLine("• ${p.name}: paid ${formatMoney(p.paid, b.currency)}, share ${formatMoney(p.share, b.currency)} → $state")
+        appendLine("• " + tr("{0}: paid {1}, share {2}", p.name, formatMoney(p.paid, b.currency), formatMoney(p.share, b.currency)) + " → $state")
     }
     if (plan.isNotEmpty()) {
         appendLine()
-        appendLine("To settle up:")
+        appendLine(tr("To settle up:"))
         plan.forEach { appendLine("• ${b.memberName(it.fromUid)} → ${b.memberName(it.toUid)}: ${formatMoney(it.amount, b.currency)}") }
     }
     appendLine()
-    append("Sent from Expense Tracker")
+    append(tr("Sent from Expense Tracker"))
 }

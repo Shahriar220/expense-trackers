@@ -5,9 +5,9 @@ name: Web
 on:
   push:
     branches: [main]
-    paths: ['web/**', 'firebase.json', '.github/workflows/web.yml']
+    paths: ['web/**', 'i18n/**', 'firebase.json', '.github/workflows/web.yml']
   pull_request:
-    paths: ['web/**', 'firebase.json', '.github/workflows/web.yml']
+    paths: ['web/**', 'i18n/**', 'firebase.json', '.github/workflows/web.yml']
   workflow_dispatch:
 
 concurrency:

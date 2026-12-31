@@ -19,6 +19,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.tasks.await
+import com.example.expensecalculator.util.tr
 
 class AuthRepository(
     private val auth: FirebaseAuth,
@@ -56,7 +57,7 @@ class AuthRepository(
             "default_web_client_id", "string", activityContext.packageName
         )
         require(clientIdRes != 0) {
-            "Google sign-in is not configured. Enable Google in Firebase Authentication and re-download google-services.json."
+            tr("Google sign-in isn't set up in this version of the app.")
         }
         val option = GetSignInWithGoogleOption.Builder(activityContext.getString(clientIdRes)).build()
         val request = GetCredentialRequest.Builder().addCredentialOption(option).build()

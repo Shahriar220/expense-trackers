@@ -1,6 +1,7 @@
 package com.example.expensecalculator.assistant
 
 import com.example.expensecalculator.data.PAYMENT_METHODS
+import com.example.expensecalculator.util.tr
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -62,7 +63,7 @@ object Briefing {
         val ws = Resolve.words(p).toSet()
         return HELP.map { (keys, answer) ->
             answer to keys.count { k -> if (' ' in k) p.contains(k) else k in ws }
-        }.filter { it.second > 0 }.maxByOrNull { it.second }?.first
+        }.filter { it.second > 0 }.maxByOrNull { it.second }?.first?.let { tr(it) }
     }
 
     /** The model's instructions: who it is, the app, this book, the tools and the reply format. */

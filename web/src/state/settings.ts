@@ -1,9 +1,12 @@
 // Per-browser preferences (the phone keeps these in DataStore).
 import { useSyncExternalStore } from 'react'
+import type { Lang } from '../core/i18n'
 
 export type ThemeMode = 'system' | 'light' | 'dark'
 
 export interface Settings {
+  /** 'system' follows the browser's language. */
+  language: 'system' | Lang
   theme: ThemeMode
   palette: PaletteName
   currentBookId: string | null
@@ -35,7 +38,7 @@ export const PALETTES: Record<PaletteName, Palette> = {
 
 const KEY = 'expense-tracker.settings'
 const DEFAULTS: Settings = {
-  theme: 'system', palette: 'OCEAN', currentBookId: null,
+  language: 'system', theme: 'system', palette: 'OCEAN', currentBookId: null,
   notifyNew: true, notifyBudget: true, notifyRecurring: true, serverPush: false,
 }
 

@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.unit.dp
 import com.example.expensecalculator.data.Book
 import com.example.expensecalculator.data.MAX_TASK_MINUTES
+import com.example.expensecalculator.data.formatMinutes
 import com.example.expensecalculator.data.minutesFrom
 import com.example.expensecalculator.data.TaskPriority
 import com.example.expensecalculator.data.TaskStatus
@@ -53,6 +54,8 @@ import com.example.expensecalculator.ui.components.Avatar
 import com.example.expensecalculator.ui.components.SheetLabel
 import com.example.expensecalculator.util.fullLabel
 import java.time.LocalDate
+import com.example.expensecalculator.util.asciiDigits
+import com.example.expensecalculator.util.tr
 
 /** Adds a task ([task] null) or edits one. People with a view-only role see it read-only. */
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
@@ -89,50 +92,50 @@ fun TaskSheet(
                 TextButton(onClick = {
                     state.selectedDateMillis?.let { dueDay = it.utcMillisToDate().toEpochDay() }
                     pickDate = false
-                }) { Text("OK") }
+                }) { Text(tr("OK")) }
             },
-            dismissButton = { TextButton(onClick = { pickDate = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pickDate = false }) { Text(tr("Cancel")) } },
         ) { DatePicker(state) }
     }
     if (confirmDelete && task != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete task?") },
-            text = { Text("It will be removed for everyone in ${book.name}. You can undo right after.") },
+            title = { Text(tr("Delete task?")) },
+            text = { Text(tr("It will be removed for everyone in {0}. You can undo right after.", book.name)) },
             confirmButton = {
                 TextButton(onClick = { confirmDelete = false; onDelete(task); onDismiss() }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(tr("Delete"), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel")) } },
         )
     }
 
     AppSheet(
-        title = if (isNew) "New task" else if (canEdit) "Edit task" else "Task",
-        subtitle = task?.let { "Added by ${it.createdByName.ifBlank { book.memberName(it.createdBy) }}" },
+        title = if (isNew) tr("New task") else if (canEdit) tr("Edit task") else tr("Task"),
+        subtitle = task?.let { tr("Added by {0}", it.createdByName.ifBlank { book.memberName(it.createdBy) }) },
         onDismiss = onDismiss,
     ) { close ->
         OutlinedTextField(
-            title, { title = it.take(200) }, label = { Text("What needs doing?") },
+            title, { title = it.take(200) }, label = { Text(tr("What needs doing?")) },
             enabled = canEdit, singleLine = true, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         )
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
-            notes, { notes = it.take(2000) }, label = { Text("Notes (optional)") },
+            notes, { notes = it.take(2000) }, label = { Text(tr("Notes (optional)")) },
             enabled = canEdit, minLines = 2, maxLines = 5, modifier = Modifier.fillMaxWidth(),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         )
 
-        SheetLabel("Status")
+        SheetLabel(tr("Status"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TaskStatus.entries.forEach { s ->
                 FilterChip(status == s, { status = s }, { Text(s.label) }, enabled = canEdit)
             }
         }
 
-        SheetLabel("Priority")
+        SheetLabel(tr("Priority"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             TaskPriority.entries.forEach { p ->
                 FilterChip(
@@ -142,31 +145,31 @@ fun TaskSheet(
             }
         }
 
-        SheetLabel("Due")
+        SheetLabel(tr("Due"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(due == null, { dueDay = null }, { Text("No date") }, enabled = canEdit)
-            FilterChip(due == today, { dueDay = today.toEpochDay() }, { Text("Today") }, enabled = canEdit)
-            FilterChip(due == today.plusDays(1), { dueDay = today.plusDays(1).toEpochDay() }, { Text("Tomorrow") }, enabled = canEdit)
-            FilterChip(due == today.plusWeeks(1), { dueDay = today.plusWeeks(1).toEpochDay() }, { Text("In a week") }, enabled = canEdit)
+            FilterChip(due == null, { dueDay = null }, { Text(tr("No date")) }, enabled = canEdit)
+            FilterChip(due == today, { dueDay = today.toEpochDay() }, { Text(tr("Today")) }, enabled = canEdit)
+            FilterChip(due == today.plusDays(1), { dueDay = today.plusDays(1).toEpochDay() }, { Text(tr("Tomorrow")) }, enabled = canEdit)
+            FilterChip(due == today.plusWeeks(1), { dueDay = today.plusWeeks(1).toEpochDay() }, { Text(tr("In a week")) }, enabled = canEdit)
             val custom = due != null && due != today && due != today.plusDays(1) && due != today.plusWeeks(1)
             FilterChip(
-                custom, { pickDate = true }, { Text(if (custom) due!!.fullLabel() else "Pick a date") }, enabled = canEdit,
+                custom, { pickDate = true }, { Text(if (custom) due!!.fullLabel() else tr("Pick a date")) }, enabled = canEdit,
                 leadingIcon = { Icon(Icons.Filled.CalendarMonth, null, Modifier.size(FilterChipDefaults.IconSize)) },
             )
         }
 
-        SheetLabel("Time spent (optional)")
+        SheetLabel(tr("Time spent (optional)"))
         val spent = minutesFrom(hours, mins)
         // Blank or all zeros means "not tracked"; anything else must be a valid amount.
         val timeOk = spent != null || ((hours.toLongOrNull() ?: 0) == 0L && (mins.toLongOrNull() ?: 0) == 0L)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlinedTextField(
-                hours, { v -> hours = v.filter(Char::isDigit).take(4) }, label = { Text("Hours") },
+                hours, { v -> hours = asciiDigits(v).filter { it in '0'..'9' }.take(4) }, label = { Text(tr("Hours")) },
                 enabled = canEdit, singleLine = true, isError = !timeOk, modifier = Modifier.weight(1f),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
             OutlinedTextField(
-                mins, { v -> mins = v.filter(Char::isDigit).take(4) }, label = { Text("Minutes") },
+                mins, { v -> mins = asciiDigits(v).filter { it in '0'..'9' }.take(4) }, label = { Text(tr("Minutes")) },
                 enabled = canEdit, singleLine = true, isError = !timeOk, modifier = Modifier.weight(1f),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
@@ -175,7 +178,7 @@ fun TaskSheet(
             Spacer(Modifier.height(8.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Quick add: adds to what's there and tidies it into hours and minutes.
-                listOf(15 to "+15m", 30 to "+30m", 60 to "+1h").forEach { (add, label) ->
+                listOf(15 to "+" + formatMinutes(15), 30 to "+" + formatMinutes(30), 60 to "+" + formatMinutes(60)).forEach { (add, label) ->
                     AssistChip(
                         onClick = {
                             val total = ((spent ?: 0) + add).coerceAtMost(MAX_TASK_MINUTES)
@@ -185,23 +188,23 @@ fun TaskSheet(
                         label = { Text(label) },
                     )
                 }
-                if (hours.isNotBlank() || mins.isNotBlank()) AssistChip(onClick = { hours = ""; mins = "" }, label = { Text("Clear") })
+                if (hours.isNotBlank() || mins.isNotBlank()) AssistChip(onClick = { hours = ""; mins = "" }, label = { Text(tr("Clear")) })
             }
         }
         if (!timeOk) Text(
-            "Up to ${MAX_TASK_MINUTES / 60} hours", style = MaterialTheme.typography.bodySmall,
+            tr("Up to {0} hours", MAX_TASK_MINUTES / 60), style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 4.dp, top = 4.dp),
         )
 
         val people = book.memberIds
         if (people.size > 1 || assignee != null) {
-            SheetLabel("Assigned to")
+            SheetLabel(tr("Assigned to"))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(assignee == null, { assignee = null }, { Text("Nobody") }, enabled = canEdit)
+                FilterChip(assignee == null, { assignee = null }, { Text(tr("Nobody")) }, enabled = canEdit)
                 people.forEach { uid ->
                     FilterChip(
                         assignee == uid, { assignee = uid },
-                        { Text(if (uid == myUid) "Me" else book.memberName(uid)) }, enabled = canEdit,
+                        { Text(if (uid == myUid) tr("Me") else book.memberName(uid)) }, enabled = canEdit,
                         leadingIcon = { Avatar(book.memberName(uid), 20.dp) },
                     )
                 }
@@ -214,7 +217,7 @@ fun TaskSheet(
                 OutlinedButton(onClick = { confirmDelete = true }) {
                     Icon(Icons.Filled.Delete, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error)
                     Spacer(Modifier.width(6.dp))
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(tr("Delete"), color = MaterialTheme.colorScheme.error)
                 }
             }
             if (canEdit) Button(
@@ -229,7 +232,7 @@ fun TaskSheet(
                 },
                 enabled = title.isNotBlank() && timeOk,
                 modifier = Modifier.weight(1f),
-            ) { Text(if (isNew) "Add task" else "Save") }
+            ) { Text(if (isNew) tr("Add task") else tr("Save")) }
         }
     }
 }

@@ -1,5 +1,6 @@
 // The browser's own speech recognition: free, no key. Chrome, Edge and Safari have it; Firefox doesn't.
 // TypeScript's DOM library has no types for the constructor, so the parts used here are declared.
+import { msg, speechLocale, t } from '../core/i18n'
 
 interface Recognition {
   lang: string
@@ -19,13 +20,13 @@ const SpeechRecognition = w.SpeechRecognition ?? w.webkitSpeechRecognition
 export const speechSupported = Boolean(SpeechRecognition)
 
 const ERRORS: Record<string, string> = {
-  'not-allowed': 'The microphone is blocked. Allow it for this site in your browser settings.',
-  'service-not-allowed': "Voice input is turned off in this browser. Try Chrome or Safari, or type it instead.",
-  'audio-capture': 'No microphone was found.',
-  network: "Your browser couldn't reach its speech service. Check your connection, or try Chrome or Safari.",
-  'language-not-supported': "Your browser can't recognise speech in its current language.",
+  'not-allowed': msg('The microphone is blocked. Allow it for this site in your browser settings.'),
+  'service-not-allowed': msg('Voice input is turned off in this browser. Try Chrome or Safari, or type it instead.'),
+  'audio-capture': msg('No microphone was found.'),
+  network: msg("Your browser couldn't reach its speech service. Check your connection, or try Chrome or Safari."),
+  'language-not-supported': msg("Your browser can't recognise speech in its current language."),
 }
-const NOT_HEARD = "Didn't catch that. Tap the microphone and try again."
+const NOT_HEARD = msg("Didn't catch that. Tap the microphone and try again.")
 
 export interface Listener {
   /** What has been heard so far, while still listening. */
@@ -45,19 +46,19 @@ export function listen({ onInterim, onDone }: Listener): { stop: () => void; can
     done = true
     onDone(text, err)
   }
-  r.lang = navigator.language || 'en-US'
+  r.lang = speechLocale()
   r.interimResults = true
   r.onresult = (e) => {
     heard = Array.from(e.results, (x) => x[0].transcript).join(' ').replace(/\s+/g, ' ').trim()
     if (!done) onInterim(heard)
   }
-  r.onerror = (e) => { error = ERRORS[e.error] ?? NOT_HEARD }
+  r.onerror = (e) => { error = t(ERRORS[e.error] ?? NOT_HEARD) }
   // Always fires last, also after an error.
-  r.onend = () => finish(error ? null : heard || null, error ?? (heard ? null : NOT_HEARD))
+  r.onend = () => finish(error ? null : heard || null, error ?? (heard ? null : t(NOT_HEARD)))
   try {
     r.start()
   } catch {
-    finish(null, NOT_HEARD)
+    finish(null, t(NOT_HEARD))
   }
   return { stop: () => r.stop(), cancel: () => { done = true; r.abort() } }
 }

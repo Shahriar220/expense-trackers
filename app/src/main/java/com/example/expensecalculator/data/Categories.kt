@@ -1,5 +1,7 @@
 package com.example.expensecalculator.data
 
+import com.example.expensecalculator.util.tr
+
 data class Category(
     val id: String,
     val name: String,
@@ -8,6 +10,9 @@ data class Category(
     val forIncome: Boolean = false,
     val custom: Boolean = false,
 ) {
+    /** The name to show. [name] of the built-in categories is English, for exports and the AI model. */
+    val label: String get() = if (custom) name else tr(name)
+
     fun toMap(): Map<String, Any?> = mapOf(
         "id" to id, "name" to name, "icon" to icon, "color" to color, "forIncome" to forIncome,
     )

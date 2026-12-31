@@ -3,6 +3,7 @@
 import { addDays, isoOf, todayIso } from './dates'
 import { can, canAddAnything, type Book } from './models'
 import { plainNotes } from './notes'
+import { locale, t, tn } from './i18n'
 
 export type TaskStatus = 'todo' | 'doing' | 'done'
 export type TaskPriority = 'low' | 'medium' | 'high'
@@ -214,7 +215,7 @@ export const totalMinutes = (tasks: WorkTask[]) => tasks.reduce((a, t) => a + (t
 /** 45 → "45m", 120 → "2h", 90 → "1h 30m". */
 export function formatMinutes(minutes: number): string {
   const h = Math.floor(minutes / 60), m = minutes % 60
-  return h === 0 ? `${m}m` : m === 0 ? `${h}h` : `${h}h ${m}m`
+  return h === 0 ? t('{0}m', m) : m === 0 ? t('{0}h', h) : t('{0}h {1}m', h, m)
 }
 
 /** Hours and minutes typed in the editor → total minutes; null when blank, zero or invalid. */
@@ -229,7 +230,7 @@ export function minutesFrom(hours: string, minutes: string): number | null {
 
 const shortDate = (iso: string, withYear: boolean) => {
   const [y, m, d] = iso.split('-').map(Number)
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) })
+  return new Date(y, m - 1, d).toLocaleDateString(locale(), { day: 'numeric', month: 'short', ...(withYear ? { year: 'numeric' } : {}) })
 }
 
 /** "Today", "Tomorrow", "Fri", "12 Dec", "3 days late"… */
@@ -237,21 +238,21 @@ export function dueLabel(d: string, today: string, done: boolean): string {
   const [y, m, day] = d.split('-').map(Number)
   const [ty, tm, td] = today.split('-').map(Number)
   const days = Math.round((new Date(y, m - 1, day).getTime() - new Date(ty, tm - 1, td).getTime()) / 86_400_000)
-  if (days === 0) return 'Today'
-  if (days === 1) return 'Tomorrow'
-  if (days === -1) return done ? 'Yesterday' : 'Yesterday · late'
-  if (days < 0 && !done) return `${-days} days late`
-  if (days >= 2 && days <= 6) return new Date(y, m - 1, day).toLocaleDateString(undefined, { weekday: 'short' })
+  if (days === 0) return t('Today')
+  if (days === 1) return t('Tomorrow')
+  if (days === -1) return done ? t('Yesterday') : t('Yesterday · late')
+  if (days < 0 && !done) return tn('{0} day late', '{0} days late', -days)
+  if (days >= 2 && days <= 6) return new Date(y, m - 1, day).toLocaleDateString(locale(), { weekday: 'short' })
   return shortDate(d, y !== ty)
 }
 
 export function rangeLabel(from: string | null, to: string | null): string {
-  if (!from) return to ? `Until ${shortDate(to, false)}` : 'Pick dates'
+  if (!from) return to ? t('Until {0}', shortDate(to, false)) : t('Pick dates')
   if (!to || to === from) return shortDate(from, false)
   return `${shortDate(from, false)} – ${shortDate(to, false)}`
 }
 
 export const filterDueLabel = (f: TaskFilter) =>
-  f.due === 'range' ? rangeLabel(f.from, f.to) : DUE_FILTERS.find((d) => d.key === f.due)!.label
+  f.due === 'range' ? rangeLabel(f.from, f.to) : t(DUE_FILTERS.find((d) => d.key === f.due)!.label)
 
 export { todayIso }

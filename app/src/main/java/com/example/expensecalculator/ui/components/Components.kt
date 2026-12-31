@@ -86,6 +86,7 @@ import com.example.expensecalculator.ui.theme.LocalMoneyColors
 import com.example.expensecalculator.util.formatMoney
 import com.example.expensecalculator.util.label
 import java.time.YearMonth
+import com.example.expensecalculator.util.tr
 
 fun categoryIcon(key: String): ImageVector = when (key) {
     "restaurant" -> Icons.Filled.Restaurant
@@ -116,6 +117,13 @@ fun categoryIcon(key: String): ImageVector = when (key) {
 }
 
 val Category.colorValue: Color get() = Color(color)
+
+/** Who paid whom, for a settle-up payment. */
+fun settledLabel(tx: Transaction, book: Book, myUid: String?): String = when (myUid) {
+    tx.paidBy -> tr("You paid {0}", book.memberName(tx.settledTo))
+    tx.settledTo -> tr("{0} paid you", book.memberName(tx.paidBy))
+    else -> tr("{0} paid {1}", book.memberName(tx.paidBy), book.memberName(tx.settledTo))
+}
 
 @Composable
 fun CategoryBadge(category: Category, size: Dp = 44.dp) {
@@ -157,15 +165,15 @@ fun TransactionRow(tx: Transaction, book: Book, myUid: String?, onClick: () -> U
     val cat = book.category(tx.categoryId)
     val cs = MaterialTheme.colorScheme
     val money = LocalMoneyColors.current
-    fun who(id: String?) = if (id == myUid) "You" else book.memberName(id)
+    fun who(id: String?) = if (id == myUid) tr("You") else book.memberName(id)
     val settlement = tx.type == TxType.SETTLEMENT
     // In split books, show what this expense means for me, Splitwise-style.
     val myPart: Pair<String, Color>? = if (book.splitMode && tx.type == TxType.EXPENSE && myUid != null) {
         val mine = Analytics.shareOf(tx, book.peopleIds)[myUid] ?: 0.0
         when {
-            tx.paidBy == myUid && tx.amount - mine > 0.009 -> "you lent ${formatMoney(tx.amount - mine, book.currency)}" to money.income
-            tx.paidBy != myUid && mine > 0.009 -> "you owe ${formatMoney(mine, book.currency)}" to money.expense
-            tx.paidBy != myUid -> "not involved" to cs.onSurfaceVariant
+            tx.paidBy == myUid && tx.amount - mine > 0.009 -> tr("you lent {0}", formatMoney(tx.amount - mine, book.currency)) to money.income
+            tx.paidBy != myUid && mine > 0.009 -> tr("you owe {0}", formatMoney(mine, book.currency)) to money.expense
+            tx.paidBy != myUid -> tr("not involved") to cs.onSurfaceVariant
             else -> null
         }
     } else null
@@ -188,25 +196,25 @@ fun TransactionRow(tx: Transaction, book: Book, myUid: String?, onClick: () -> U
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    if (settlement) "${who(tx.paidBy)} paid ${who(tx.settledTo)}" else tx.title.ifBlank { cat.name },
+                    if (settlement) settledLabel(tx, book, myUid) else tx.title.ifBlank { cat.label },
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, false),
                 )
                 if (tx.recurringId != null) {
                     Spacer(Modifier.width(4.dp))
                     Icon(
-                        Icons.Filled.Autorenew, "Recurring", Modifier.size(14.dp),
+                        Icons.Filled.Autorenew, tr("Recurring"), Modifier.size(14.dp),
                         tint = cs.onSurfaceVariant,
                     )
                 }
             }
             val sub = buildList {
-                if (settlement) add("Settle up")
+                if (settlement) add(tr("Settle up"))
                 else {
-                    add(cat.name)
-                    if (book.splitMode) add("${who(tx.paidBy)} paid") else if (book.memberIds.size > 1) add(who(tx.paidBy))
+                    add(cat.label)
+                    if (book.splitMode) add(tr("paid by {0}", if (tx.paidBy == myUid) tr("you") else book.memberName(tx.paidBy))) else if (book.memberIds.size > 1) add(who(tx.paidBy))
                 }
-                add(tx.paymentMethod)
+                add(tr(tx.paymentMethod))
             }.joinToString(" · ")
             Text(
                 sub, style = MaterialTheme.typography.bodySmall,
@@ -233,14 +241,14 @@ fun TransactionRow(tx: Transaction, book: Book, myUid: String?, onClick: () -> U
 fun MonthSwitcher(month: YearMonth, onShift: (Long) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onShift(-1) }) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Previous month")
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, tr("Previous month"))
         }
         Text(
             month.label(), style = MaterialTheme.typography.titleMedium,
             textAlign = TextAlign.Center, modifier = Modifier.width(150.dp),
         )
         IconButton(onClick = { onShift(1) }, enabled = month < YearMonth.now()) {
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Next month")
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, tr("Next month"))
         }
     }
 }

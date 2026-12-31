@@ -57,6 +57,7 @@ import com.example.expensecalculator.ui.components.CategoryBadge
 import com.example.expensecalculator.ui.components.SectionTitle
 import com.example.expensecalculator.ui.components.categoryIcon
 import java.util.UUID
+import com.example.expensecalculator.util.tr
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -73,27 +74,27 @@ fun CategoriesScreen(vm: MainViewModel, onBack: () -> Unit) {
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Categories") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                title = { Text(tr("Categories")) },
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
             )
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
                 onClick = { editing = Category("c_" + UUID.randomUUID().toString().take(8), "", "label", DefaultCategories.pickableColors[4], custom = true) },
-                icon = { Icon(Icons.Filled.Add, null) }, text = { Text("New category") },
+                icon = { Icon(Icons.Filled.Add, null) }, text = { Text(tr("New category")) },
             )
         },
         containerColor = MaterialTheme.colorScheme.background,
     ) { pad ->
         LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = pad.calculateTopPadding(), bottom = 96.dp)) {
             if (b.customCategories.isNotEmpty()) {
-                item { SectionTitle("Custom (shared with ${b.name})") }
+                item { SectionTitle(tr("Custom (shared with {0})", b.name)) }
                 items(b.customCategories, key = { it.id }) { c -> CatRow(c) { editing = c } }
             }
-            item { SectionTitle("Expense") }
+            item { SectionTitle(tr("Expense")) }
             items(DefaultCategories.expense, key = { it.id }) { c -> CatRow(c, null) }
-            item { SectionTitle("Income") }
+            item { SectionTitle(tr("Income")) }
             items(DefaultCategories.income, key = { it.id }) { c -> CatRow(c, null) }
         }
     }
@@ -109,8 +110,8 @@ private fun CatRow(c: Category, onClick: (() -> Unit)?) {
     ) {
         CategoryBadge(c, 36.dp)
         Spacer(Modifier.width(12.dp))
-        Text(c.name, Modifier.weight(1f))
-        if (c.forIncome) Text("Income", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(c.label, Modifier.weight(1f))
+        if (c.forIncome) Text(tr("Income"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -123,19 +124,19 @@ private fun CategoryDialog(cat: Category, onSave: (Category) -> Unit, onDelete: 
     var income by remember { mutableStateOf(cat.forIncome) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (cat.name.isBlank()) "New category" else "Edit category") },
+        title = { Text(if (cat.name.isBlank()) tr("New category") else tr("Edit category")) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CategoryBadge(cat.copy(icon = icon, color = color), 48.dp)
                     Spacer(Modifier.width(12.dp))
-                    OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true)
+                    OutlinedTextField(name, { name = it }, label = { Text(tr("Name")) }, singleLine = true)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(!income, { income = false }, { Text("Expense") })
-                    FilterChip(income, { income = true }, { Text("Income") })
+                    FilterChip(!income, { income = false }, { Text(tr("Expense")) })
+                    FilterChip(income, { income = true }, { Text(tr("Income")) })
                 }
-                Text("Icon", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Icon"), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     DefaultCategories.pickableIcons.forEach { k ->
                         Box(
@@ -146,7 +147,7 @@ private fun CategoryDialog(cat: Category, onSave: (Category) -> Unit, onDelete: 
                         ) { Icon(categoryIcon(k), null, tint = if (k == icon) Color(color) else MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
-                Text("Color", style = MaterialTheme.typography.labelLarge)
+                Text(tr("Color"), style = MaterialTheme.typography.labelLarge)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     DefaultCategories.pickableColors.forEach { col ->
                         Box(
@@ -160,13 +161,13 @@ private fun CategoryDialog(cat: Category, onSave: (Category) -> Unit, onDelete: 
         },
         confirmButton = {
             Button(onClick = { onSave(cat.copy(name = name.trim(), icon = icon, color = color, forIncome = income)) }, enabled = name.isNotBlank()) {
-                Text("Save")
+                Text(tr("Save"))
             }
         },
         dismissButton = {
             Row {
-                if (cat.name.isNotBlank()) IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, "Delete", tint = MaterialTheme.colorScheme.error) }
-                TextButton(onClick = onDismiss) { Text("Cancel") }
+                if (cat.name.isNotBlank()) IconButton(onClick = onDelete) { Icon(Icons.Filled.Delete, tr("Delete"), tint = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = onDismiss) { Text(tr("Cancel")) }
             }
         },
     )

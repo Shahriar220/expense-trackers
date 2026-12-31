@@ -2,6 +2,7 @@
 // knowledge of this project; the user's data only ever arrives through tool results.
 import { TOOL_SPECS, type ToolContext, type ToolResult } from './assistantTools'
 import { dateOf } from './dates'
+import { t } from './i18n'
 import { PAYMENT_METHODS, bookAccess, canAdd, categories, people } from './models'
 import { normalize, words } from './quickEntry'
 import { ROLES } from './roles'
@@ -63,7 +64,7 @@ export function help(question: string): string | null {
     const n = hits(question, keys)
     if (n > most) { most = n; best = answer }
   }
-  return best
+  return best && t(best)
 }
 
 /** The model's instructions: who it is, the app, this book, the tools and the reply format. */

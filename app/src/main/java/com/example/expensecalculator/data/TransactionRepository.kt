@@ -136,7 +136,7 @@ class TransactionRepository(private val db: FirebaseFirestore) {
                     while (!next.isAfter(today) && count < 60) {
                         val tx = Transaction(
                             id = "", type = fresh.type, amount = fresh.amount, title = fresh.title,
-                            categoryId = fresh.categoryId, note = "Auto-added (${fresh.frequency.label.lowercase()})",
+                            categoryId = fresh.categoryId, note = "Auto-added (${fresh.frequency.key})",
                             paymentMethod = fresh.paymentMethod, date = next, paidBy = fresh.createdBy,
                             createdBy = uid, createdByName = userName, createdAtMillis = 0,
                             recurringId = fresh.id,

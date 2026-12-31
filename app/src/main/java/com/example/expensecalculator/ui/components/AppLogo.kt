@@ -30,13 +30,14 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.expensecalculator.R
+import com.example.expensecalculator.util.tr
 
 /** The app logo as a rounded tile. */
 @Composable
 fun AppLogo(size: Dp = 56.dp, modifier: Modifier = Modifier, elevated: Boolean = true) {
     val shape = RoundedCornerShape(size * 0.28f)
     Image(
-        painterResource(R.drawable.ic_logo), contentDescription = "Expense Tracker",
+        painterResource(R.drawable.ic_logo), contentDescription = tr("Expense Tracker"),
         modifier = modifier.size(size)
             .then(if (elevated) Modifier.shadow(size * 0.18f, shape) else Modifier)
             .clip(shape),

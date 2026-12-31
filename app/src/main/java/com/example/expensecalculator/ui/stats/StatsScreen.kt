@@ -52,6 +52,11 @@ import com.example.expensecalculator.ui.theme.LocalMoneyColors
 import com.example.expensecalculator.util.formatCompact
 import com.example.expensecalculator.util.formatMoney
 import com.example.expensecalculator.util.shortLabel
+import com.example.expensecalculator.util.formatDecimal
+import com.example.expensecalculator.util.formatSigned
+import com.example.expensecalculator.util.localDigits
+import com.example.expensecalculator.util.tr
+import com.example.expensecalculator.util.trn
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -77,7 +82,7 @@ fun StatsScreen(vm: MainViewModel) {
 
     Column(Modifier.fillMaxSize()) {
         TopAppBar(
-            title = { Text("Insights") },
+            title = { Text(tr("Insights")) },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
         MonthSwitcher(month, vm::shiftMonth, Modifier.align(Alignment.CenterHorizontally))
@@ -85,10 +90,10 @@ fun StatsScreen(vm: MainViewModel) {
             item {
                 AppCard {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        StatPill("Spent", formatMoney(summary.expense, b.currency), money.expense)
-                        StatPill("Avg / day", formatMoney(avgDaily, b.currency), MaterialTheme.colorScheme.onSurface)
+                        StatPill(tr("Spent"), formatMoney(summary.expense, b.currency), money.expense)
+                        StatPill(tr("Avg / day"), formatMoney(avgDaily, b.currency), MaterialTheme.colorScheme.onSurface)
                         StatPill(
-                            "Saved", savingsRate?.let { "$it%" } ?: "—",
+                            tr("Savings"), savingsRate?.let { localDigits("$it%") } ?: "—",
                             if ((savingsRate ?: 0) >= 0) money.income else money.expense,
                         )
                     }
@@ -96,13 +101,13 @@ fun StatsScreen(vm: MainViewModel) {
             }
             item {
                 Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(type == TxType.EXPENSE, { type = TxType.EXPENSE }, { Text("Spending") })
-                    FilterChip(type == TxType.INCOME, { type = TxType.INCOME }, { Text("Income") })
+                    FilterChip(type == TxType.EXPENSE, { type = TxType.EXPENSE }, { Text(tr("Spending")) })
+                    FilterChip(type == TxType.INCOME, { type = TxType.INCOME }, { Text(tr("Income")) })
                 }
             }
             if (cats.isEmpty()) {
                 item {
-                    EmptyState(Icons.Filled.PieChart, "No data yet", "Add some transactions to see where your money goes.")
+                    EmptyState(Icons.Filled.PieChart, tr("No data yet"), tr("Add some transactions to see where your money goes."))
                 }
             } else {
                 item {
@@ -114,7 +119,7 @@ fun StatsScreen(vm: MainViewModel) {
                                 size = 200.dp,
                             ) {
                                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text("Total", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Text(tr("Total"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Text(formatMoney(total, b.currency), style = MaterialTheme.typography.titleLarge)
                                 }
                             }
@@ -125,13 +130,13 @@ fun StatsScreen(vm: MainViewModel) {
                                     CategoryBadge(ct.category, 36.dp)
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(ct.category.name, style = MaterialTheme.typography.titleSmall)
-                                        Text("${ct.count} transaction${if (ct.count > 1) "s" else ""}",
+                                        Text(ct.category.label, style = MaterialTheme.typography.titleSmall)
+                                        Text(trn("{0} transaction", "{0} transactions", ct.count),
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     Column(horizontalAlignment = Alignment.End) {
                                         Text(formatMoney(ct.amount, b.currency), style = MaterialTheme.typography.titleSmall)
-                                        Text("${"%.1f".format(ct.share * 100)}%", style = MaterialTheme.typography.bodySmall,
+                                        Text("${formatDecimal(ct.share * 100.0, 1)}%", style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                 }
@@ -141,12 +146,12 @@ fun StatsScreen(vm: MainViewModel) {
                 }
             }
             item {
-                SectionTitle("Last 6 months")
+                SectionTitle(tr("Last 6 months"))
                 AppCard {
                     Column {
                         Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                            LegendDot(money.income, "Income")
-                            LegendDot(money.expense, "Expense")
+                            LegendDot(money.income, tr("Income"))
+                            LegendDot(money.expense, tr("Expense"))
                         }
                         Spacer(Modifier.height(12.dp))
                         BarChart(
@@ -159,7 +164,7 @@ fun StatsScreen(vm: MainViewModel) {
             }
             if (b.memberIds.size > 1 && summary.expense > 0) {
                 item {
-                    SectionTitle("Who paid")
+                    SectionTitle(tr("Who paid"))
                     AppCard {
                         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             shares.forEach { s ->
@@ -167,12 +172,12 @@ fun StatsScreen(vm: MainViewModel) {
                                     Avatar(s.name)
                                     Spacer(Modifier.width(12.dp))
                                     Column(Modifier.weight(1f)) {
-                                        Text(if (s.uid == user?.uid) "You" else s.name, style = MaterialTheme.typography.titleSmall)
-                                        Text("Paid ${formatMoney(s.paid, b.currency)} · share ${formatMoney(s.fairShare, b.currency)}",
+                                        Text(if (s.uid == user?.uid) tr("You") else s.name, style = MaterialTheme.typography.titleSmall)
+                                        Text(tr("Paid {0} · share {1}", formatMoney(s.paid, b.currency), formatMoney(s.fairShare, b.currency)),
                                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     }
                                     Text(
-                                        (if (s.balance >= 0) "+" else "") + formatMoney(s.balance, b.currency),
+                                        formatSigned(if (s.balance >= 0) "+" else "", s.balance, b.currency),
                                         color = if (s.balance >= 0) money.income else money.expense,
                                         style = MaterialTheme.typography.titleSmall,
                                     )
@@ -183,13 +188,13 @@ fun StatsScreen(vm: MainViewModel) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Filled.Handshake, null, tint = MaterialTheme.colorScheme.primary)
                                     Spacer(Modifier.width(8.dp))
-                                    Text("To split equally", style = MaterialTheme.typography.titleSmall)
+                                    Text(tr("To split equally"), style = MaterialTheme.typography.titleSmall)
                                 }
                                 settlements.forEach { st ->
                                     Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(if (st.fromUid == user?.uid) "You" else b.memberName(st.fromUid), Modifier.weight(1f))
+                                        Text(if (st.fromUid == user?.uid) tr("You") else b.memberName(st.fromUid), Modifier.weight(1f))
                                         Icon(Icons.AutoMirrored.Filled.ArrowForward, null, Modifier.padding(horizontal = 8.dp))
-                                        Text(if (st.toUid == user?.uid) "You" else b.memberName(st.toUid), Modifier.weight(1f))
+                                        Text(if (st.toUid == user?.uid) tr("You") else b.memberName(st.toUid), Modifier.weight(1f))
                                         Text(formatMoney(st.amount, b.currency), style = MaterialTheme.typography.titleSmall)
                                     }
                                 }
@@ -202,7 +207,7 @@ fun StatsScreen(vm: MainViewModel) {
                 .mapValues { (_, l) -> l.sumOf { it.amount } }.toList().sortedByDescending { it.second }
             if (byMethod.isNotEmpty()) {
                 item {
-                    SectionTitle("By payment method")
+                    SectionTitle(tr("By payment method"))
                     AppCard {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             byMethod.forEach { (m, v) ->

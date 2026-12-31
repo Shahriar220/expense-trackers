@@ -92,6 +92,10 @@ import com.example.expensecalculator.util.friendlyLabel
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import com.example.expensecalculator.util.asciiDigits
+import com.example.expensecalculator.util.localDigits
+import com.example.expensecalculator.util.plainNumber
+import com.example.expensecalculator.util.tr
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -140,11 +144,11 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
     LaunchedEffect(Unit) { if (existing == null) runCatching { focus.requestFocus() } }
 
     // Fills the form from a spoken sentence, with the assistant's rules. The user still taps Save.
-    val speak = rememberSpeechInput("Say it: “lunch 350 taka yesterday”") { text ->
+    val speak = rememberSpeechInput(tr("Say it: “lunch 350 taka yesterday”")) { text ->
         val d = QuickEntry.parse(text, b, myUid, LocalDate.now())
         if (d == null) {
             title = text
-            error = "Didn't hear an amount. Type it, or say something like “lunch 350”."
+            error = tr("Didn't hear an amount. Type it, or say something like “lunch 350”.")
         } else {
             if (if (d.type == TxType.INCOME) canIncome else canExpense) {
                 type = d.type
@@ -162,7 +166,7 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
     fun save() {
         val a = amount
         if (a == null || a <= 0) {
-            error = "Enter an amount"; return
+            error = tr("Enter an amount"); return
         }
         val cat = categoryId ?: categories.first().id
         val splitting = b.splitMode && type == TxType.EXPENSE
@@ -177,7 +181,7 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
         if (recurring && existing == null) {
             vm.saveRule(
                 RecurringRule(
-                    id = "", title = title.ifBlank { b.category(cat).name }, amount = a, type = type,
+                    id = "", title = title.ifBlank { b.category(cat).label }, amount = a, type = type,
                     categoryId = cat, paymentMethod = payment, frequency = frequency,
                     nextDate = frequency.next(date), active = true, createdBy = paidBy.ifBlank { myUid },
                 )
@@ -198,32 +202,32 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
                         dateEpochDay = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toEpochDay()
                     }
                     showDate = false
-                }) { Text("OK") }
+                }) { Text(tr("OK")) }
             },
-            dismissButton = { TextButton(onClick = { showDate = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showDate = false }) { Text(tr("Cancel")) } },
         ) { DatePicker(state) }
     }
     if (confirmDelete && existing != null) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
-            title = { Text("Delete transaction?") },
-            text = { Text("It will be removed for everyone in ${b.name}. You can undo right after.") },
+            title = { Text(tr("Delete transaction?")) },
+            text = { Text(tr("It will be removed for everyone in {0}. You can undo right after.", b.name)) },
             confirmButton = {
                 TextButton(onClick = { vm.deleteTransaction(existing); confirmDelete = false; onDone() }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(tr("Delete"), color = MaterialTheme.colorScheme.error)
                 }
             },
-            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(tr("Cancel")) } },
         )
     }
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).imePadding()) {
         TopAppBar(
-            title = { Text(when { existing == null -> "New transaction"; readOnly -> "Transaction"; else -> "Edit transaction" }) },
-            navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+            title = { Text(when { existing == null -> tr("New transaction"); readOnly -> tr("Transaction"); else -> tr("Edit transaction") }) },
+            navigationIcon = { IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, tr("Back")) } },
             actions = {
-                if (existing == null) IconButton(onClick = speak) { Icon(Icons.Filled.Mic, "Fill in by voice") }
-                if (canDelete) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, "Delete") }
+                if (existing == null) IconButton(onClick = speak) { Icon(Icons.Filled.Mic, tr("Fill in by voice")) }
+                if (canDelete) IconButton(onClick = { confirmDelete = true }) { Icon(Icons.Filled.Delete, tr("Delete")) }
             },
             colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
         )
@@ -235,7 +239,7 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp)
             ) {
-                listOf(TxType.EXPENSE to "Expense", TxType.INCOME to "Income").filter { (t, _) ->
+                listOf(TxType.EXPENSE to tr("Expense"), TxType.INCOME to tr("Income")).filter { (t, _) ->
                     // Only offer the kinds this role may add (always show the entry's own kind).
                     t == existing?.type || (if (t == TxType.INCOME) canIncome else canExpense)
                 }.forEach { (t, label) ->
@@ -266,7 +270,7 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
                 Spacer(Modifier.width(6.dp))
                 BasicTextField(
                     value = amountText,
-                    onValueChange = { v -> amountText = v.filter { it.isDigit() || it in ".+-*/×÷" }; error = null },
+                    onValueChange = { v -> amountText = asciiDigits(v).filter { it in "0123456789.,+-*/×÷" }; error = null },
                     textStyle = TextStyle(fontSize = 44.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Start),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
@@ -274,7 +278,7 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
                     modifier = Modifier.width(IntrinsicWidthFor(amountText)).focusRequester(focus),
                     decorationBox = { inner ->
                         Box {
-                            if (amountText.isEmpty()) Text("0", fontSize = 44.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.outline)
+                            if (amountText.isEmpty()) Text(localDigits(0), fontSize = 44.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.outline)
                             inner()
                         }
                     },
@@ -288,14 +292,14 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
 
             Spacer(Modifier.height(20.dp))
             OutlinedTextField(
-                title, { title = it }, label = { Text("What was it for?") }, singleLine = true,
+                title, { title = it }, label = { Text(tr("What was it for?")) }, singleLine = true,
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
             )
 
             // Category grid
             Spacer(Modifier.height(20.dp))
-            Text("Category", style = MaterialTheme.typography.titleSmall)
+            Text(tr("Category"), style = MaterialTheme.typography.titleSmall)
             Spacer(Modifier.height(8.dp))
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -314,7 +318,7 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
                     ) {
                         CategoryBadge(c, 40.dp)
                         Spacer(Modifier.height(4.dp))
-                        Text(c.name, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                        Text(c.label, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
                     }
                 }
             }
@@ -328,44 +332,44 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
             ) {
                 Icon(Icons.Filled.CalendarMonth, null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.width(12.dp))
-                Text(date.friendlyLabel().let { if (it == "Today" || it == "Yesterday") "$it · ${date.fullLabel()}" else date.fullLabel() })
+                Text(if (date in LocalDate.now().minusDays(1)..LocalDate.now()) "${date.friendlyLabel()} · ${date.fullLabel()}" else date.fullLabel())
             }
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(date == LocalDate.now(), { dateEpochDay = LocalDate.now().toEpochDay() }, { Text("Today") })
-                FilterChip(date == LocalDate.now().minusDays(1), { dateEpochDay = LocalDate.now().minusDays(1).toEpochDay() }, { Text("Yesterday") })
+                FilterChip(date == LocalDate.now(), { dateEpochDay = LocalDate.now().toEpochDay() }, { Text(tr("Today")) })
+                FilterChip(date == LocalDate.now().minusDays(1), { dateEpochDay = LocalDate.now().minusDays(1).toEpochDay() }, { Text(tr("Yesterday")) })
             }
 
             // Payment method
             Spacer(Modifier.height(16.dp))
-            Text("Paid with", style = MaterialTheme.typography.titleSmall)
+            Text(tr("Paid with"), style = MaterialTheme.typography.titleSmall)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PAYMENT_METHODS.forEach { p -> FilterChip(payment == p, { payment = p }, { Text(p) }) }
+                PAYMENT_METHODS.forEach { p -> FilterChip(payment == p, { payment = p }, { Text(tr(p)) }) }
             }
 
             // Split books: who paid, and how it's divided.
             if (b.splitMode && type == TxType.EXPENSE) {
                 Spacer(Modifier.height(16.dp))
-                Text("Paid by", style = MaterialTheme.typography.titleSmall)
+                Text(tr("Paid by"), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(8.dp))
                 PaidByPicker(people, paidBy, myUid) { paidBy = it }
                 Spacer(Modifier.height(16.dp))
-                Text("Split", style = MaterialTheme.typography.titleSmall)
+                Text(tr("Split"), style = MaterialTheme.typography.titleSmall)
                 Spacer(Modifier.height(8.dp))
                 SplitEditor(splitState, people, amount, b.currency, myUid)
                 error?.let { Text(it, Modifier.padding(top = 6.dp), color = MaterialTheme.colorScheme.error) }
             } else if (b.memberIds.size > 1) {
                 Spacer(Modifier.height(12.dp))
-                Text(if (type == TxType.INCOME) "Received by" else "Paid by", style = MaterialTheme.typography.titleSmall)
+                Text(if (type == TxType.INCOME) tr("Received by") else tr("Paid by"), style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     b.memberIds.forEach { uid ->
-                        FilterChip(paidBy == uid, { paidBy = uid }, { Text(if (uid == myUid) "Me" else b.memberName(uid)) })
+                        FilterChip(paidBy == uid, { paidBy = uid }, { Text(if (uid == myUid) tr("Me") else b.memberName(uid)) })
                     }
                 }
             }
 
             Spacer(Modifier.height(16.dp))
             OutlinedTextField(
-                note, { note = it }, label = { Text("Note (optional)") },
+                note, { note = it }, label = { Text(tr("Note (optional)")) },
                 leadingIcon = { Icon(Icons.AutoMirrored.Filled.Notes, null) },
                 modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, minLines = 2,
             )
@@ -374,8 +378,8 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
                 Spacer(Modifier.height(16.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Repeat automatically", style = MaterialTheme.typography.titleSmall)
-                        Text("For rent, bills, salary, subscriptions", style = MaterialTheme.typography.bodySmall,
+                        Text(tr("Repeat automatically"), style = MaterialTheme.typography.titleSmall)
+                        Text(tr("For rent, bills, salary, subscriptions"), style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(recurring, { recurring = it })
@@ -388,7 +392,7 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
             } else if (existing != null && existing.createdByName.isNotBlank()) {
                 Spacer(Modifier.height(12.dp))
                 Text(
-                    "Added by ${if (existing.createdBy == myUid) "you" else existing.createdByName}",
+                    tr("Added by {0}", if (existing.createdBy == myUid) tr("you") else existing.createdByName),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -403,7 +407,7 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
                 Icon(Icons.Filled.Lock, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.width(12.dp))
                 Text(
-                    "View only. Your role (${b.accessOf(myUid).role.label}) can't change entries other people added.",
+                    tr("View only. Your role ({0}) can't change entries other people added.", b.accessOf(myUid).role.label),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -411,7 +415,7 @@ fun AddEditScreen(vm: MainViewModel, txId: String?, onDone: () -> Unit) {
             onClick = ::save,
             modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp).height(56.dp),
             shape = MaterialTheme.shapes.medium,
-        ) { Text(if (existing == null) "Save" else "Update", style = MaterialTheme.typography.titleMedium) }
+        ) { Text(if (existing == null) tr("Save") else tr("Update"), style = MaterialTheme.typography.titleMedium) }
     }
 }
 
@@ -421,7 +425,7 @@ private fun IntrinsicWidthFor(text: String) = (((text.length.coerceAtLeast(1)) *
 
 /** Evaluates simple expressions such as "120+35*2" so users can add up receipts while typing. */
 fun evaluate(raw: String): Double? {
-    val s = raw.replace('×', '*').replace('÷', '/').replace(",", "").trim()
+    val s = plainNumber(raw.replace('×', '*').replace('÷', '/')).trim()
     if (s.isEmpty()) return null
     return runCatching {
         val tokens = Regex("""\d+(\.\d+)?|\.\d+|[+\-*/]""").findAll(s).map { it.value }.toList()

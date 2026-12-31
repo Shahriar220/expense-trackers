@@ -7,11 +7,16 @@ import com.example.expensecalculator.data.PAYMENT_METHODS
 import com.example.expensecalculator.data.Transaction
 import com.example.expensecalculator.data.TxType
 import com.example.expensecalculator.util.formatMoney
+import com.example.expensecalculator.util.formatDate
+import com.example.expensecalculator.util.formatPercent
+import com.example.expensecalculator.util.formatSigned
 import com.example.expensecalculator.util.label
+import com.example.expensecalculator.util.shortLabel
+import com.example.expensecalculator.util.tr
+import com.example.expensecalculator.util.trn
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
-import kotlin.math.abs
 import kotlin.math.roundToLong
 
 /** What a tool can see: the open book, its entries and who is asking. */
@@ -25,7 +30,7 @@ class ToolContext(
 }
 
 /**
- * A tool's answer. [text] is complete plain English, shown as-is when there is no model.
+ * A tool's answer. [text] is complete sentences in the app's language, shown as-is when there is no model.
  * [data] is the same facts for the model to phrase. [draft] is an entry for the user to confirm.
  */
 data class ToolResult(
@@ -105,12 +110,12 @@ object AssistantTools {
             "findEntries" -> findEntries(args, ctx)
             "trend" -> trend(args, ctx)
             "draftEntry" -> draftEntry(args, ctx)
-            else -> ToolResult("I don't have a tool called “$name”.", failed = true)
+            else -> ToolResult(tr("I don't have a tool called “{0}”.", name), failed = true)
         }
     } catch (e: IllegalArgumentException) {
-        ToolResult("${e.message}. Try a month name like “November”.", failed = true)
+        ToolResult(e.message ?: tr("That didn't work: {0}.", e.javaClass.simpleName), failed = true)
     } catch (e: Exception) {
-        ToolResult("That didn't work: ${e.message ?: e.javaClass.simpleName}.", failed = true)
+        ToolResult(tr("That didn't work: {0}.", e.message ?: e.javaClass.simpleName), failed = true)
     }
 
     // --- argument helpers -------------------------------------------------------------------------
@@ -135,7 +140,7 @@ object AssistantTools {
     private fun month(args: Map<String, Any?>, ctx: ToolContext): YearMonth {
         val w = args.str("month") ?: return YearMonth.from(ctx.today)
         return Resolve.month(w, ctx.today)
-            ?: throw IllegalArgumentException("I can only look at one month here, and I couldn't tell which month “$w” is")
+            ?: throw IllegalArgumentException(tr("I can only look at one month here, and I couldn't tell which month “{0}” is. Try a month name like “November”.", w))
     }
 
     private fun Double.round2() = (this * 100).roundToLong() / 100.0
@@ -148,14 +153,17 @@ object AssistantTools {
         val catWord = args.str("category")
         if (catWord != null) {
             val cat = Resolve.category(ctx.book, catWord)
-                ?: return ToolResult("There's no category like “$catWord” in ${ctx.book.name}.", failed = true)
+                ?: return ToolResult(tr("There's no category like “{0}” in {1}.", catWord, ctx.book.name), failed = true)
             val list = monthTxs.filter { it.categoryId == cat.id && it.type != TxType.SETTLEMENT }
             val total = list.sumOf { it.amount }
-            val verb = if (cat.forIncome) "earned from" else "spent on"
             val budget = ctx.book.categoryBudgets[cat.id]
-            val budgetText = budget?.let { " Its budget is ${ctx.money(it)}, so ${ctx.money(abs(it - total))} ${if (total <= it) "is left" else "over"}." } ?: ""
+            val budgetText = budget?.let {
+                " " + if (total <= it) tr("Its budget is {0}, so {1} is left.", ctx.money(it), ctx.money(it - total))
+                else tr("Its budget is {0}, so you are {1} over.", ctx.money(it), ctx.money(total - it))
+            } ?: ""
             return ToolResult(
-                "You $verb ${cat.name} ${ctx.money(total)} in ${m.label()} across ${list.size} ${plural(list.size, "entry", "entries")}.$budgetText",
+                (if (cat.forIncome) trn("You earned from {1} {2} in {3} across {0} entry.", "You earned from {1} {2} in {3} across {0} entries.", list.size, cat.label, ctx.money(total), m.label())
+                else trn("You spent on {1} {2} in {3} across {0} entry.", "You spent on {1} {2} in {3} across {0} entries.", list.size, cat.label, ctx.money(total), m.label())) + budgetText,
                 mapOf(
                     "month" to m.label(), "category" to cat.name, "total" to ctx.money(total), "entries" to list.size,
                     "budget" to budget?.let(ctx::money),
@@ -164,10 +172,9 @@ object AssistantTools {
         }
         val s = Analytics.summary(monthTxs)
         val top = Analytics.byCategory(ctx.book, monthTxs).take(3)
-        val topText = if (top.isEmpty()) "" else " Biggest: " + top.joinToString(", ") { "${it.category.name} ${ctx.money(it.amount)}" } + "."
+        val topText = if (top.isEmpty()) "" else " " + tr("Biggest: {0}.", top.joinToString(", ") { "${it.category.label} ${ctx.money(it.amount)}" })
         return ToolResult(
-            "In ${m.label()} you spent ${ctx.money(s.expense)} and earned ${ctx.money(s.income)}, " +
-                "so the balance is ${ctx.money(s.balance)}.$topText",
+            tr("In {0} you spent {1} and earned {2}, so the balance is {3}.", m.label(), ctx.money(s.expense), ctx.money(s.income), ctx.money(s.balance)) + topText,
             mapOf(
                 "month" to m.label(), "spent" to ctx.money(s.expense), "earned" to ctx.money(s.income),
                 "balance" to ctx.money(s.balance),
@@ -183,25 +190,30 @@ object AssistantTools {
         val cats = Analytics.categoryBudgetStatus(ctx.book, monthTxs)
         if (overall.budget <= 0 && cats.isEmpty()) {
             return ToolResult(
-                "${ctx.book.name} has no budget yet. You spent ${ctx.money(overall.spent)} in ${m.label()}. " +
-                    "You can set one in More → Budgets.",
+                tr("{0} has no budget yet. You spent {1} in {2}. You can set one in More → Budgets.", ctx.book.name, ctx.money(overall.spent), m.label()),
                 mapOf("month" to m.label(), "budget" to null, "spent" to ctx.money(overall.spent)),
             )
         }
         val projected = Analytics.projectedSpend(monthTxs, m, ctx.today)
         val parts = mutableListOf<String>()
         if (overall.budget > 0) {
-            parts += if (overall.remaining >= 0) "You've used ${ctx.money(overall.spent)} of ${ctx.money(overall.budget)} " +
-                "(${(overall.ratio * 100).toInt()}%) in ${m.label()}, so ${ctx.money(overall.remaining)} is left."
-            else "You're ${ctx.money(-overall.remaining)} over the ${ctx.money(overall.budget)} budget for ${m.label()}."
+            parts += if (overall.remaining >= 0) {
+                tr(
+                    "You've used {0} of {1} ({2}) in {3}, so {4} is left.",
+                    ctx.money(overall.spent), ctx.money(overall.budget), formatPercent(overall.ratio), m.label(), ctx.money(overall.remaining),
+                )
+            } else tr("You're {0} over the {1} budget for {2}.", ctx.money(-overall.remaining), ctx.money(overall.budget), m.label())
             if (projected != null && projected > overall.budget && overall.remaining >= 0) {
-                parts += "At this pace you'd reach about ${ctx.money(projected)} by month end."
+                parts += tr("At this pace you'd reach about {0} by month end.", ctx.money(projected))
             }
         }
         val over = cats.filter { it.second.remaining < 0 }
-        if (over.isNotEmpty()) parts += "Over budget: " + over.joinToString(", ") { "${it.first.name} by ${ctx.money(-it.second.remaining)}" } + "."
+        if (over.isNotEmpty()) parts += tr("Over budget: {0}.", over.joinToString(", ") { tr("{0} by {1}", it.first.label, ctx.money(-it.second.remaining)) })
         val close = cats.filter { it.second.remaining >= 0 && it.second.ratio >= 0.8f }
-        if (close.isNotEmpty()) parts += "Close to the limit: " + close.joinToString(", ") { "${it.first.name} (${(it.second.ratio * 100).toInt()}%)" } + "."
+        if (close.isNotEmpty()) parts += tr("Close to the limit: {0}.", close.joinToString(", ") { "${it.first.label} (${formatPercent(it.second.ratio)})" })
+        if (parts.isEmpty()) {
+            parts += tr("Every category budget is on track in {0}: {1}.", m.label(), cats.joinToString(", ") { tr("{0} {1} used", it.first.label, formatPercent(it.second.ratio)) })
+        }
         return ToolResult(
             parts.joinToString(" "),
             mapOf(
@@ -219,19 +231,28 @@ object AssistantTools {
 
     private fun balances(ctx: ToolContext): ToolResult {
         if (!ctx.book.splitMode) {
-            return ToolResult("${ctx.book.name} isn't a split book, so nobody owes anyone here. Turn on splitting in the book's settings to track who paid.")
+            return ToolResult(tr("{0} isn't a split book, so nobody owes anyone here. Turn on Split expenses in the book's settings to track who paid.", ctx.book.name))
         }
         val balances = Analytics.balances(ctx.book, ctx.txs)
         val plan = Analytics.settlements(balances)
         val name = { id: String -> if (id == ctx.myUid) "you" else ctx.book.memberName(id) }
         val mine = balances.firstOrNull { it.id == ctx.myUid }?.net ?: 0.0
         val me = when {
-            mine > 0.005 -> "The group owes you ${ctx.money(mine)}."
-            mine < -0.005 -> "You owe ${ctx.money(-mine)}."
-            else -> "You're settled up."
+            mine > 0.005 -> tr("The group owes you {0}.", ctx.money(mine))
+            mine < -0.005 -> tr("You owe {0}.", ctx.money(-mine))
+            else -> tr("You're settled up.")
         }
-        val planText = if (plan.isEmpty()) " Everyone is settled up."
-        else " To settle: " + plan.joinToString("; ") { "${name(it.fromUid).replaceFirstChar(Char::uppercase)} pays ${name(it.toUid)} ${ctx.money(it.amount)}" } + "."
+        val planText = if (plan.isEmpty()) " " + tr("Everyone is settled up.")
+        else " " + tr(
+            "To settle: {0}.",
+            plan.joinToString("; ") {
+                when (ctx.myUid) {
+                    it.fromUid -> tr("You pay {0} {1}", name(it.toUid), ctx.money(it.amount))
+                    it.toUid -> tr("{0} pays you {1}", name(it.fromUid), ctx.money(it.amount))
+                    else -> tr("{0} pays {1} {2}", name(it.fromUid), name(it.toUid), ctx.money(it.amount))
+                }
+            },
+        )
         return ToolResult(
             me + planText,
             mapOf(
@@ -254,31 +275,47 @@ object AssistantTools {
         val described = mutableListOf<String>()
         if (args.str("month") != null) {
             val m = month(args, ctx)
-            list = Analytics.inMonth(list, m); described += "in ${m.label()}"
+            list = Analytics.inMonth(list, m); described += tr("in {0}", m.label())
         }
         args.str("category")?.let { w ->
-            val cat = Resolve.category(ctx.book, w) ?: return ToolResult("There's no category like “$w”.", failed = true)
-            list = list.filter { it.categoryId == cat.id }; described += "in ${cat.name}"
+            val cat = Resolve.category(ctx.book, w) ?: return ToolResult(tr("There's no category like “{0}” in {1}.", w, ctx.book.name), failed = true)
+            list = list.filter { it.categoryId == cat.id }; described += tr("in {0}", cat.label)
         }
         args.str("text")?.let { w ->
             val q = Resolve.normalize(w)
             list = list.filter { Resolve.normalize(it.title).contains(q) || Resolve.normalize(it.note).contains(q) }
-            described += "matching “$w”"
+            described += tr("matching “{0}”", w)
         }
-        args.num("minAmount")?.let { min -> list = list.filter { it.amount >= min }; described += "of at least ${ctx.money(min)}" }
+        args.num("minAmount")?.let { min -> list = list.filter { it.amount >= min }; described += tr("of at least {0}", ctx.money(min)) }
         val limit = (args.num("limit")?.toInt() ?: 5).coerceIn(1, 10)
         val sorted = if (args.bool("largest")) list.sortedByDescending { it.amount }
         else list.sortedWith(compareByDescending<Transaction> { it.date }.thenByDescending { it.createdAtMillis })
         val shown = sorted.take(limit)
         val what = described.joinToString(" ").let { if (it.isEmpty()) "" else " $it" }
-        val noun = when (type) { "income" -> "income entries"; "expense", "expenses" -> "expenses"; else -> "entries" }
-        if (shown.isEmpty()) return ToolResult("I found no $noun$what.", mapOf("count" to 0))
+        if (shown.isEmpty()) {
+            val none = when (type) {
+                "income" -> tr("I found no income entries")
+                "expense", "expenses" -> tr("I found no expenses")
+                else -> tr("I found no entries")
+            }
+            return ToolResult("$none$what.", mapOf("count" to 0))
+        }
+        val found = when (type) {
+            "income" -> trn("{0} income entry", "{0} income entries", list.size)
+            "expense", "expenses" -> trn("{0} expense", "{0} expenses", list.size)
+            else -> trn("{0} entry", "{0} entries", list.size)
+        }
+        val more = when {
+            list.size == shown.size -> ""
+            args.bool("largest") -> ", " + tr("the largest {0}", shown.size)
+            else -> ", " + tr("the latest {0}", shown.size)
+        }
         val lines = shown.joinToString("\n") { tx ->
-            "• ${tx.date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))} — ${tx.title.ifBlank { ctx.book.category(tx.categoryId).name }}: " +
-                (if (tx.type == TxType.INCOME) "+" else "") + ctx.money(tx.amount)
+            "• ${tx.date.formatDate("d MMM")} — ${tx.title.ifBlank { ctx.book.category(tx.categoryId).label }}: " +
+                formatSigned(if (tx.type == TxType.INCOME) "+" else "", tx.amount, ctx.book.currency)
         }
         return ToolResult(
-            "${list.size} ${if (list.size == 1) noun.removeSuffix("s").replace("entrie", "entry") else noun}$what" + (if (list.size > shown.size) ", the ${if (args.bool("largest")) "largest" else "latest"} ${shown.size}:" else ":") + "\n$lines",
+            "$found$what$more:\n$lines",
             mapOf(
                 "count" to list.size,
                 "entries" to shown.map {
@@ -294,7 +331,7 @@ object AssistantTools {
     private fun trend(args: Map<String, Any?>, ctx: ToolContext): ToolResult {
         val n = (args.num("months")?.toInt() ?: 6).coerceIn(2, 12)
         val catWord = args.str("category")
-        val cat = catWord?.let { Resolve.category(ctx.book, it) ?: return ToolResult("There's no category like “$it”.", failed = true) }
+        val cat = catWord?.let { Resolve.category(ctx.book, it) ?: return ToolResult(tr("There's no category like “{0}” in {1}.", it, ctx.book.name), failed = true) }
         val txs = if (cat == null) ctx.txs else ctx.txs.filter { it.categoryId == cat.id }
         val rows = Analytics.monthlyTrend(txs, YearMonth.from(ctx.today), n)
         val spent = rows.map { it.second.expense }
@@ -304,12 +341,15 @@ object AssistantTools {
         val last = rows.last()
         val prev = rows[rows.size - 2]
         val change = if (prev.second.expense > 0) ((last.second.expense - prev.second.expense) / prev.second.expense * 100).toInt() else null
-        val label = { m: YearMonth -> m.format(java.time.format.DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)) }
-        val what = cat?.let { " on ${it.name}" } ?: ""
+        val average = if (cat == null) tr("Over the last {0} months you spent an average of {1} a month.", n, ctx.money(avg))
+        else tr("Over the last {0} months you spent an average of {1} a month on {2}.", n, ctx.money(avg), cat.label)
+        val changeText = when {
+            change == null -> ""
+            change >= 0 -> " " + tr("{0} so far is up {1}% on {2}.", last.first.shortLabel(), change, prev.first.shortLabel())
+            else -> " " + tr("{0} so far is down {1}% on {2}.", last.first.shortLabel(), -change, prev.first.shortLabel())
+        }
         return ToolResult(
-            "Over the last $n months you spent an average of ${ctx.money(avg)} a month$what. " +
-                "Highest: ${label(hiM)} (${ctx.money(hi)}); lowest: ${label(loM)} (${ctx.money(lo)}). " +
-                (change?.let { "${label(last.first)} so far is ${if (it >= 0) "up" else "down"} ${abs(it)}% on ${label(prev.first)}." } ?: ""),
+            average + " " + tr("Highest: {0} ({1}); lowest: {2} ({3}).", hiM.shortLabel(), ctx.money(hi), loM.shortLabel(), ctx.money(lo)) + changeText,
             mapOf(
                 "category" to cat?.name,
                 "average" to ctx.money(avg),
@@ -321,14 +361,16 @@ object AssistantTools {
 
     private fun draftEntry(args: Map<String, Any?>, ctx: ToolContext): ToolResult {
         val amount = args.num("amount")?.takeIf { it > 0 && it < 1e12 }
-            ?: return ToolResult("How much was it? I need an amount to add an entry.", failed = true)
+            ?: return ToolResult(tr("How much was it? I need an amount to add an entry."), failed = true)
         val type = when (args.str("type")?.lowercase()) {
             "income" -> TxType.INCOME
             else -> TxType.EXPENSE
         }
         if (!ctx.book.canAdd(ctx.myUid, type)) {
+            val role = ctx.book.accessOf(ctx.myUid).role.label
             return ToolResult(
-                "Your role (${ctx.book.accessOf(ctx.myUid).role.label}) can't add ${if (type == TxType.INCOME) "income" else "expenses"} in ${ctx.book.name}. Ask an admin.",
+                if (type == TxType.INCOME) tr("Your role ({0}) can't add income in {1}. Ask an admin.", role, ctx.book.name)
+                else tr("Your role ({0}) can't add expenses in {1}. Ask an admin.", role, ctx.book.name),
                 failed = true,
             )
         }
@@ -342,15 +384,15 @@ object AssistantTools {
         val date = Resolve.date(args.str("date"), ctx.today)?.takeIf { !it.isAfter(ctx.today) } ?: ctx.today
         val payment = Resolve.paymentMethod(args.str("paymentMethod")) ?: PAYMENT_METHODS.first()
         val paidBy = if (ctx.book.splitMode) Resolve.person(ctx.book, args.str("paidBy"), ctx.myUid) else null
-        val draft = DraftEntry(type, amount, title?.replaceFirstChar { it.titlecase(Locale.ROOT) } ?: cat.name, cat.id, payment, date, paidBy)
+        val draft = DraftEntry(type, amount, title?.replaceFirstChar { it.titlecase(Locale.ROOT) } ?: cat.label, cat.id, payment, date, paidBy)
         return ToolResult(
-            "Ready to add: ${draft.title}, ${ctx.money(amount)} in ${cat.name}, ${payment}, " +
-                "${if (date == ctx.today) "today" else date.format(java.time.format.DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH))}" +
-                (paidBy?.let { ", paid by ${if (it == ctx.myUid) "you" else ctx.book.memberName(it)}" } ?: "") + ". Check it and tap Save.",
+            tr(
+                "Ready to add: {0}, {1} in {2}, {3}, {4}",
+                draft.title, ctx.money(amount), cat.label, tr(payment), if (date == ctx.today) tr("today") else date.formatDate("d MMM"),
+            ) + (paidBy?.let { ", " + tr("paid by {0}", if (it == ctx.myUid) tr("you") else ctx.book.memberName(it)) } ?: "") +
+                ". " + tr("Check it and tap Save."),
             mapOf("amount" to ctx.money(amount), "title" to draft.title, "category" to cat.name, "date" to date.toString(), "paymentMethod" to payment),
             draft = draft,
         )
     }
-
-    private fun plural(n: Int, one: String, many: String) = if (n == 1) one else many
 }

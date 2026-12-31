@@ -7,6 +7,7 @@ import com.example.expensecalculator.data.SettingsRepository
 import com.example.expensecalculator.data.Transaction
 import com.example.expensecalculator.util.formatMoney
 import java.time.YearMonth
+import com.example.expensecalculator.util.tr
 
 /** Fires a notification once per month when a budget passes 80% and again at 100%. */
 object BudgetAlerts {
@@ -19,7 +20,7 @@ object BudgetAlerts {
             maybeAlert(context, settings, book, "all", "Monthly budget", overall.ratio, overall.spent, overall.budget, month)
         }
         Analytics.categoryBudgetStatus(book, monthTxs).forEach { (cat, st) ->
-            maybeAlert(context, settings, book, cat.id, cat.name, st.ratio, st.spent, st.budget, month)
+            maybeAlert(context, settings, book, cat.id, cat.label, st.ratio, st.spent, st.budget, month)
         }
     }
 
@@ -33,9 +34,8 @@ object BudgetAlerts {
             else -> return
         }
         if (!settings.markAlertOnce("${book.id}|$key|$month|$level")) return
-        val title = if (level == 100) "Over budget: $label" else "$label is at ${(ratio * 100).toInt()}%"
-        val text = "${book.emoji} ${book.name}: spent ${formatMoney(spent, book.currency)} of " +
-            "${formatMoney(budget, book.currency)} this month."
+        val title = if (level == 100) tr("Over budget: {0}", label) else tr("{0} is at {1}%", label, (ratio * 100).toInt())
+        val text = tr("{0}: spent {1} of {2} this month.", "${book.emoji} ${book.name}", formatMoney(spent, book.currency), formatMoney(budget, book.currency))
         NotificationHelper.show(
             context, NotificationHelper.CH_BUDGET, ("budget" + book.id + key).hashCode(), title, text, book.id
         )

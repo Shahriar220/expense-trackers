@@ -29,10 +29,10 @@ object CsvExporter {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/csv"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "${book.name} — expenses ($fileLabel)")
+            putExtra(Intent.EXTRA_SUBJECT, "${book.name} — ${tr("Expenses")} ($fileLabel)")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        context.startActivity(Intent.createChooser(send, "Export CSV").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        context.startActivity(Intent.createChooser(send, tr("Export CSV")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     private fun esc(s: String): String =

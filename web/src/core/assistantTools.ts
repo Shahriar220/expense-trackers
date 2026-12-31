@@ -1,9 +1,10 @@
 // Mirrors app/.../assistant/Tools.kt: the only way the assistant reads or proposes data. Every number
 // comes from analytics.ts, never from the model, so answers match the rest of the app exactly.
 import * as A from './analytics'
-import { INCOME_CATEGORIES, OTHER } from './categories'
-import { monthOf } from './dates'
+import { INCOME_CATEGORIES, OTHER, categoryName } from './categories'
+import { dateOf, firstDay, monthOf } from './dates'
 import { formatMoney } from './format'
+import { language, localDigits, locale, t, tn } from './i18n'
 import {
   PAYMENT_METHODS, bookAccess, canAdd, category as categoryOf, memberName, type Book, type Transaction, type TxType,
 } from './models'
@@ -17,7 +18,7 @@ export interface ToolContext { book: Book; txs: Transaction[]; myUid: string | n
 export type ToolArgs = Record<string, unknown>
 
 /**
- * A tool's answer. `text` is complete plain English, shown as-is when there is no model.
+ * A tool's answer. `text` is complete sentences in the app's language, shown as-is when there is no model.
  * `data` is the same facts for the model to phrase. `draft` is an entry for the user to confirm.
  */
 export interface ToolResult { text: string; data: Record<string, unknown>; draft: DraftEntry | null; failed: boolean }
@@ -93,23 +94,22 @@ export function runTool(name: string, args: ToolArgs, ctx: ToolContext): ToolRes
       case 'findEntries': return findEntries(args, ctx)
       case 'trend': return trend(args, ctx)
       case 'draftEntry': return draftEntry(args, ctx)
-      default: return fail(`I don't have a tool called “${name}”.`)
+      default: return fail(t("I don't have a tool called “{0}”.", name))
     }
   } catch (e) {
     if (e instanceof BadArgument) return fail(e.message)
-    return fail(`That didn't work: ${e instanceof Error ? e.message : String(e)}.`)
+    return fail(t("That didn't work: {0}.", e instanceof Error ? e.message : String(e)))
   }
 }
 
 // ---------------------------------------------------------------- labels
 
-// English whatever the browser's language, like the rest of the assistant's sentences.
-const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
-const monthName = (m: string) => MONTH_NAMES[Number(m.slice(5, 7)) - 1]
-const monthLabel = (m: string) => `${monthName(m)} ${m.slice(0, 4)}`
-const shortMonth = (m: string) => monthName(m).slice(0, 3)
-const dayLabel = (iso: string) => `${Number(iso.slice(8, 10))} ${shortMonth(iso)}`
-const percent = (ratio: number) => `${Math.trunc(ratio * 100)}%`
+const part = (iso: string, o: Intl.DateTimeFormatOptions) => dateOf(iso).toLocaleDateString(locale(), o)
+const monthLabel = (m: string) => part(firstDay(m), { month: 'long', year: 'numeric' })
+const shortMonth = (m: string) => part(firstDay(m), { month: 'short' })
+/** "3 Dec" in English whatever the browser's region, and each language's own order otherwise. */
+const dayLabel = (iso: string) => language() === 'en' ? `${Number(iso.slice(8))} ${part(iso, { month: 'short' })}` : part(iso, { day: 'numeric', month: 'short' })
+const percent = (ratio: number) => localDigits(`${Math.trunc(ratio * 100)}%`)
 const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 const signedMoney = (ctx: ToolContext) => (v: number) => formatMoney(v, ctx.book.currency)
 
@@ -138,7 +138,7 @@ function monthArg(args: ToolArgs, ctx: ToolContext): string {
   const w = str(args, 'month')
   if (!w) return monthOf(ctx.today)
   const m = Q.month(w, ctx.today)
-  if (!m) throw new BadArgument(`I can only look at one month here, and I couldn't tell which month “${w}” is. Try a month name like “November”.`)
+  if (!m) throw new BadArgument(t("I can only look at one month here, and I couldn't tell which month “{0}” is. Try a month name like “November”.", w))
   return m
 }
 
@@ -146,7 +146,7 @@ function categoryArg(args: ToolArgs, ctx: ToolContext) {
   const w = str(args, 'category')
   if (!w) return null
   const c = Q.category(ctx.book, w)
-  if (!c) throw new BadArgument(`There's no category like “${w}” in ${ctx.book.name}.`)
+  if (!c) throw new BadArgument(t("There's no category like “{0}” in {1}.", w, ctx.book.name))
   return c
 }
 
@@ -164,17 +164,20 @@ function spending(args: ToolArgs, ctx: ToolContext): ToolResult {
     const total = list.reduce((a, t) => a + t.amount, 0)
     const limit = ctx.book.categoryBudgets[cat.id]
     const limitText = limit === undefined ? ''
-      : ` Its budget is ${money(limit)}, so ${money(Math.abs(limit - total))} ${total <= limit ? 'is left' : 'over'}.`
+      : ' ' + (total <= limit ? t('Its budget is {0}, so {1} is left.', money(limit), money(limit - total))
+        : t('Its budget is {0}, so you are {1} over.', money(limit), money(total - limit)))
     return ok(
-      `You ${cat.forIncome ? 'earned from' : 'spent on'} ${cat.name} ${money(total)} in ${monthLabel(m)} across ${list.length} ${list.length === 1 ? 'entry' : 'entries'}.${limitText}`,
+      (cat.forIncome
+        ? tn('You earned from {1} {2} in {3} across {0} entry.', 'You earned from {1} {2} in {3} across {0} entries.', list.length, categoryName(cat), money(total), monthLabel(m))
+        : tn('You spent on {1} {2} in {3} across {0} entry.', 'You spent on {1} {2} in {3} across {0} entries.', list.length, categoryName(cat), money(total), monthLabel(m))) + limitText,
       { month: monthLabel(m), category: cat.name, total: money(total), entries: list.length, budget: limit === undefined ? null : money(limit) },
     )
   }
   const s = A.summary(monthTxs)
   const top = A.byCategory(ctx.book, monthTxs).slice(0, 3)
-  const topText = top.length ? ` Biggest: ${top.map((c) => `${c.category.name} ${money(c.amount)}`).join(', ')}.` : ''
+  const topText = top.length ? ' ' + t('Biggest: {0}.', top.map((c) => `${categoryName(c.category)} ${money(c.amount)}`).join(', ')) : ''
   return ok(
-    `In ${monthLabel(m)} you spent ${money(s.expense)} and earned ${money(s.income)}, so the balance is ${money(s.balance)}.${topText}`,
+    t('In {0} you spent {1} and earned {2}, so the balance is {3}.', monthLabel(m), money(s.expense), money(s.income), money(s.balance)) + topText,
     {
       month: monthLabel(m), spent: money(s.expense), earned: money(s.income), balance: money(s.balance),
       topCategories: top.map((c) => ({ category: c.category.name, amount: money(c.amount), share: percent(c.share) })),
@@ -190,7 +193,7 @@ function budget(args: ToolArgs, ctx: ToolContext): ToolResult {
   const cats = A.categoryBudgetStatus(ctx.book, monthTxs)
   if (overall.budget <= 0 && !cats.length) {
     return ok(
-      `${ctx.book.name} has no budget yet. You spent ${money(overall.spent)} in ${monthLabel(m)}. You can set one in More → Budgets.`,
+      t('{0} has no budget yet. You spent {1} in {2}. You can set one in More → Budgets.', ctx.book.name, money(overall.spent), monthLabel(m)),
       { month: monthLabel(m), budget: null, spent: money(overall.spent) },
     )
   }
@@ -198,18 +201,18 @@ function budget(args: ToolArgs, ctx: ToolContext): ToolResult {
   const parts: string[] = []
   if (overall.budget > 0) {
     parts.push(overall.remaining >= 0
-      ? `You've used ${money(overall.spent)} of ${money(overall.budget)} (${percent(overall.ratio)}) in ${monthLabel(m)}, so ${money(overall.remaining)} is left.`
-      : `You're ${money(-overall.remaining)} over the ${money(overall.budget)} budget for ${monthLabel(m)}.`)
+      ? t("You've used {0} of {1} ({2}) in {3}, so {4} is left.", money(overall.spent), money(overall.budget), percent(overall.ratio), monthLabel(m), money(overall.remaining))
+      : t("You're {0} over the {1} budget for {2}.", money(-overall.remaining), money(overall.budget), monthLabel(m)))
     if (projected !== null && projected > overall.budget && overall.remaining >= 0) {
-      parts.push(`At this pace you'd reach about ${money(projected)} by month end.`)
+      parts.push(t("At this pace you'd reach about {0} by month end.", money(projected)))
     }
   }
   const over = cats.filter(([, s]) => s.remaining < 0)
-  if (over.length) parts.push(`Over budget: ${over.map(([c, s]) => `${c.name} by ${money(-s.remaining)}`).join(', ')}.`)
+  if (over.length) parts.push(t('Over budget: {0}.', over.map(([c, s]) => t('{0} by {1}', categoryName(c), money(-s.remaining))).join(', ')))
   const close = cats.filter(([, s]) => s.remaining >= 0 && s.ratio >= 0.8)
-  if (close.length) parts.push(`Close to the limit: ${close.map(([c, s]) => `${c.name} (${percent(s.ratio)})`).join(', ')}.`)
+  if (close.length) parts.push(t('Close to the limit: {0}.', close.map(([c, s]) => `${categoryName(c)} (${percent(s.ratio)})`).join(', ')))
   // Only category budgets, all comfortable: Android says nothing here, which reads as a broken answer.
-  if (!parts.length) parts.push(`Every category budget is on track in ${monthLabel(m)}: ${cats.map(([c, s]) => `${c.name} ${percent(s.ratio)} used`).join(', ')}.`)
+  if (!parts.length) parts.push(t('Every category budget is on track in {0}: {1}.', monthLabel(m), cats.map(([c, s]) => t('{0} {1} used', categoryName(c), percent(s.ratio))).join(', ')))
   return ok(parts.join(' '), {
     month: monthLabel(m),
     budget: overall.budget > 0 ? money(overall.budget) : null,
@@ -223,17 +226,19 @@ function budget(args: ToolArgs, ctx: ToolContext): ToolResult {
 function whoOwes(ctx: ToolContext): ToolResult {
   const money = signedMoney(ctx)
   if (!ctx.book.splitMode) {
-    return ok(`${ctx.book.name} isn't a split book, so nobody owes anyone here. Turn on Split expenses in More to track who paid.`)
+    return ok(t("{0} isn't a split book, so nobody owes anyone here. Turn on Split expenses in More to track who paid.", ctx.book.name))
   }
   const list = A.balances(ctx.book, ctx.txs)
   const plan = A.settlementsFor(list)
   const name = (id: string) => (id === ctx.myUid ? 'you' : memberName(ctx.book, id))
   const mine = list.find((b) => b.id === ctx.myUid)?.net ?? 0
-  const me = mine > 0.005 ? `The group owes you ${money(mine)}.` : mine < -0.005 ? `You owe ${money(-mine)}.` : "You're settled up."
-  const verb = (id: string) => (id === ctx.myUid ? 'pay' : 'pays')
+  const me = mine > 0.005 ? t('The group owes you {0}.', money(mine)) : mine < -0.005 ? t('You owe {0}.', money(-mine)) : t("You're settled up.")
+  const pays = (s: A.Settlement) => (s.fromUid === ctx.myUid ? t('You pay {0} {1}', memberName(ctx.book, s.toUid), money(s.amount))
+    : s.toUid === ctx.myUid ? t('{0} pays you {1}', memberName(ctx.book, s.fromUid), money(s.amount))
+      : t('{0} pays {1} {2}', memberName(ctx.book, s.fromUid), memberName(ctx.book, s.toUid), money(s.amount)))
   const planText = plan.length
-    ? ` To settle: ${plan.map((s) => `${capital(name(s.fromUid))} ${verb(s.fromUid)} ${name(s.toUid)} ${money(s.amount)}`).join('; ')}.`
-    : ' Everyone is settled up.'
+    ? ' ' + t('To settle: {0}.', plan.map(pays).join('; '))
+    : ' ' + t('Everyone is settled up.')
   return ok(me + planText, {
     you: money(mine),
     balances: list.map((b) => ({ name: name(b.id), net: money(b.net) })),
@@ -251,34 +256,37 @@ function findEntries(args: ToolArgs, ctx: ToolContext): ToolResult {
   if (str(args, 'month')) {
     const m = monthArg(args, ctx)
     list = A.inMonth(list, m)
-    described.push(`in ${monthLabel(m)}`)
+    described.push(t('in {0}', monthLabel(m)))
   }
   const cat = categoryArg(args, ctx)
   if (cat) {
     list = list.filter((t) => t.categoryId === cat.id)
-    described.push(`in ${cat.name}`)
+    described.push(t('in {0}', categoryName(cat)))
   }
   const text = str(args, 'text')
   if (text) {
     const q = Q.normalize(text)
     list = list.filter((t) => Q.normalize(t.title).includes(q) || Q.normalize(t.note).includes(q))
-    described.push(`matching “${text}”`)
+    described.push(t('matching “{0}”', text))
   }
   const min = num(args, 'minAmount')
   if (min !== null) {
     list = list.filter((t) => t.amount >= min)
-    described.push(`of at least ${money(min)}`)
+    described.push(t('of at least {0}', money(min)))
   }
   const sorted = [...list].sort((a, b) => (largest ? b.amount - a.amount
     : a.date === b.date ? b.createdAtMillis - a.createdAtMillis : a.date < b.date ? 1 : -1))
   const shown = sorted.slice(0, clamp(num(args, 'limit') ?? 5, 1, 10))
   const what = described.length ? ` ${described.join(' ')}` : ''
-  const [one, many] = only === 'income' ? ['income entry', 'income entries'] : only === 'expense' ? ['expense', 'expenses'] : ['entry', 'entries']
-  if (!shown.length) return ok(`I found no ${many}${what}.`, { count: 0 })
-  const lines = shown.map((t) =>
-    `• ${dayLabel(t.date)}, ${t.title.trim() || categoryOf(ctx.book, t.categoryId).name}: ${t.type === 'income' ? '+' : ''}${money(t.amount)}`)
-  const more = list.length > shown.length ? `, the ${largest ? 'largest' : 'latest'} ${shown.length}:` : ':'
-  return ok(`${list.length} ${list.length === 1 ? one : many}${what}${more}\n${lines.join('\n')}`, {
+  const found = (k: number) => (only === 'income' ? tn('{0} income entry', '{0} income entries', k)
+    : only === 'expense' ? tn('{0} expense', '{0} expenses', k) : tn('{0} entry', '{0} entries', k))
+  if (!shown.length) {
+    return ok(`${only === 'income' ? t('I found no income entries') : only === 'expense' ? t('I found no expenses') : t('I found no entries')}${what}.`, { count: 0 })
+  }
+  const lines = shown.map((x) =>
+    `• ${dayLabel(x.date)}, ${x.title.trim() || categoryName(categoryOf(ctx.book, x.categoryId))}: ${x.type === 'income' ? '+' : ''}${money(x.amount)}`)
+  const more = list.length > shown.length ? `, ${largest ? t('the largest {0}', shown.length) : t('the latest {0}', shown.length)}:` : ':'
+  return ok(`${found(list.length)}${what}${more}\n${lines.join('\n')}`, {
     count: list.length,
     entries: shown.map((t) => ({
       date: t.date, title: t.title, category: categoryOf(ctx.book, t.categoryId).name, amount: money(t.amount), type: t.type,
@@ -300,9 +308,11 @@ function trend(args: ToolArgs, ctx: ToolContext): ToolResult {
   const last = rows[n - 1], prev = rows[n - 2]
   const change = spent(prev) > 0 ? Math.trunc(((spent(last) - spent(prev)) / spent(prev)) * 100) : null
   return ok(
-    `Over the last ${n} months you spent an average of ${money(average)} a month${cat ? ` on ${cat.name}` : ''}. ` +
-      `Highest: ${shortMonth(high[0])} (${money(spent(high))}); lowest: ${shortMonth(low[0])} (${money(spent(low))}).` +
-      (change === null ? '' : ` ${shortMonth(last[0])} so far is ${change >= 0 ? 'up' : 'down'} ${Math.abs(change)}% on ${shortMonth(prev[0])}.`),
+    `${cat ? t('Over the last {0} months you spent an average of {1} a month on {2}.', n, money(average), categoryName(cat))
+      : t('Over the last {0} months you spent an average of {1} a month.', n, money(average))} ` +
+      t('Highest: {0} ({1}); lowest: {2} ({3}).', shortMonth(high[0]), money(spent(high)), shortMonth(low[0]), money(spent(low))) +
+      (change === null ? '' : ' ' + (change >= 0 ? t('{0} so far is up {1}% on {2}.', shortMonth(last[0]), change, shortMonth(prev[0]))
+        : t('{0} so far is down {1}% on {2}.', shortMonth(last[0]), -change, shortMonth(prev[0])))),
     {
       category: cat?.name ?? null, average: money(average),
       months: rows.map(([m, s]) => ({ month: monthLabel(m), spent: money(s.expense), earned: money(s.income) })),
@@ -317,10 +327,12 @@ export const GENERIC_CATEGORIES = new Set([OTHER.id, INCOME_CATEGORIES[INCOME_CA
 function draftEntry(args: ToolArgs, ctx: ToolContext): ToolResult {
   const money = signedMoney(ctx)
   const amount = num(args, 'amount')
-  if (amount === null || amount <= 0 || amount >= 1e12) return fail('How much was it? I need an amount to add an entry.')
+  if (amount === null || amount <= 0 || amount >= 1e12) return fail(t('How much was it? I need an amount to add an entry.'))
   const type: 'income' | 'expense' = str(args, 'type')?.toLowerCase() === 'income' ? 'income' : 'expense'
   if (!canAdd(ctx.book, ctx.myUid, type)) {
-    return fail(`Your role (${ROLES[bookAccess(ctx.book, ctx.myUid).role].label}) can't add ${type === 'income' ? 'income' : 'expenses'} in ${ctx.book.name}. Ask an admin.`)
+    const role = t(ROLES[bookAccess(ctx.book, ctx.myUid).role].label)
+    return fail(type === 'income' ? t("Your role ({0}) can't add income in {1}. Ask an admin.", role, ctx.book.name)
+      : t("Your role ({0}) can't add expenses in {1}. Ask an admin.", role, ctx.book.name))
   }
   const title = str(args, 'title')
   // A vague category ("Income", "Other") yields to a specific one from the title ("Dividend" → Investment).
@@ -332,10 +344,10 @@ function draftEntry(args: ToolArgs, ctx: ToolContext): ToolResult {
   const date = said && said <= ctx.today ? said : ctx.today
   const paymentMethod = Q.paymentMethod(str(args, 'paymentMethod')) ?? PAYMENT_METHODS[0]
   const paidBy = ctx.book.splitMode ? Q.person(ctx.book, str(args, 'paidBy'), ctx.myUid) : null
-  const draft: DraftEntry = { type, amount, title: title ? capital(title) : cat.name, categoryId: cat.id, paymentMethod, date, paidBy }
-  const by = paidBy ? `, paid by ${paidBy === ctx.myUid ? 'you' : memberName(ctx.book, paidBy)}` : ''
+  const draft: DraftEntry = { type, amount, title: title ? capital(title) : categoryName(cat), categoryId: cat.id, paymentMethod, date, paidBy }
+  const by = paidBy ? `, ${t('paid by {0}', paidBy === ctx.myUid ? t('you') : memberName(ctx.book, paidBy))}` : ''
   return ok(
-    `Ready to add: ${draft.title}, ${money(amount)} in ${cat.name}, ${paymentMethod}, ${date === ctx.today ? 'today' : dayLabel(date)}${by}. Check it and press Save.`,
+    `${t('Ready to add: {0}, {1} in {2}, {3}, {4}', draft.title, money(amount), categoryName(cat), t(paymentMethod), date === ctx.today ? t('today') : dayLabel(date))}${by}. ${t('Check it and press Save.')}`,
     { amount: money(amount), title: draft.title, category: cat.name, date, paymentMethod },
     draft,
   )

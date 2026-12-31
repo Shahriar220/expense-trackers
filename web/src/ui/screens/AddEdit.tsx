@@ -3,7 +3,8 @@ import { useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { round2, shareOf } from '../../core/analytics'
 import { fullLabel, todayIso } from '../../core/dates'
-import { evaluate, formatMoney, parseAmount } from '../../core/format'
+import { categoryName } from '../../core/categories'
+import { amountInput, evaluate, formatMoney, parseAmount } from '../../core/format'
 import {
   FREQUENCIES, PAYMENT_METHODS, SPLIT_TYPES, bookAccess, can, canAdd, canDelete, canEdit, categories, category,
   memberName, nextDate, people as bookPeople, settledTo,
@@ -15,6 +16,8 @@ import { speechSupported } from '../../data/speech'
 import { useApp, useBook } from '../../state/app'
 import { Avatar, CategoryIcon, Confirm, Empty, Switch } from '../components/ui'
 import { VoiceButton } from '../components/VoiceButton'
+import { rich } from '../components/rich'
+import { asciiDigits, localDigits, t } from '../../core/i18n'
 
 export default function AddEdit() {
   const { id } = useParams()
@@ -26,7 +29,7 @@ export default function AddEdit() {
   if (id && !existing) {
     return rangeTxs === null || (b.splitMode && allTxs === null)
       ? null
-      : <div className="page narrow"><Empty emoji="🤷" title="Transaction not found" text="It may have been deleted, or it's outside the months loaded. Go back and pick the month it's in." /></div>
+      : <div className="page narrow"><Empty emoji="🤷" title={t('Transaction not found')} text={t("It may have been deleted, or it's outside the months loaded. Go back and pick the month it's in.")} /></div>
   }
   if (existing?.type === 'settlement') return <SettlementDetail b={b} tx={existing} />
   // Keyed by book too: if the book changes (another tab, a notification link) the form starts fresh.
@@ -70,7 +73,7 @@ function Editor({ b, existing, draft }: { b: Book; existing: Transaction | null;
 
   const save = () => {
     if (readOnly) return
-    if (!amount) { setError('Enter an amount'); return }
+    if (!amount) { setError(t('Enter an amount')); return }
     const cat = categoryId && cats.some((c) => c.id === categoryId) ? categoryId : cats[0].id
     const [splits, splitError] = splitting ? splitResult(split, amount, people) : [{}, null]
     if (splitError) { setError(splitError); return }
@@ -81,7 +84,7 @@ function Editor({ b, existing, draft }: { b: Book; existing: Transaction | null;
     if (!ok) return
     if (recurring && !existing) {
       saveRule({
-        id: '', title: title.trim() || category(b, cat).name, amount, type, categoryId: cat, paymentMethod: payment,
+        id: '', title: title.trim() || categoryName(category(b, cat)), amount, type, categoryId: cat, paymentMethod: payment,
         frequency, nextDate: nextDate(frequency, date), active: true, createdBy: paidBy || me,
       })
     }
@@ -93,7 +96,7 @@ function Editor({ b, existing, draft }: { b: Book; existing: Transaction | null;
     const d = parseEntry(text, b, me, todayIso())
     if (!d) {
       setTitle(text)
-      send("Didn't hear an amount. Type it, or say something like “lunch 350”.")
+      send(t("Didn't hear an amount. Type it, or say something like “lunch 350”."))
       return
     }
     if (kinds.includes(d.type)) { setType(d.type); setCategoryId(d.categoryId) }
@@ -110,16 +113,16 @@ function Editor({ b, existing, draft }: { b: Book; existing: Transaction | null;
   return (
     <div className="page narrow">
       <header className="topbar">
-        <button className="icon-btn" onClick={back} aria-label="Back"><ArrowLeft size={22} /></button>
-        <h1>{!existing ? 'New transaction' : readOnly ? 'Transaction' : 'Edit transaction'}</h1>
-        {mayDelete && <button className="icon-btn" onClick={() => setConfirmDelete(true)} aria-label="Delete"><Trash2 size={20} /></button>}
+        <button className="icon-btn" onClick={back} aria-label={t('Back')}><ArrowLeft size={22} /></button>
+        <h1>{!existing ? t('New transaction') : readOnly ? t('Transaction') : t('Edit transaction')}</h1>
+        {mayDelete && <button className="icon-btn" onClick={() => setConfirmDelete(true)} aria-label={t('Delete')}><Trash2 size={20} /></button>}
       </header>
 
       <form className="card stack" style={{ gap: 18 }} onSubmit={(e) => { e.preventDefault(); save() }}>
         {!existing && speechSupported && (
           <div className="banner voice">
             <VoiceButton onText={fillFrom} onInterim={setHearing} />
-            <span aria-live="polite">{hearing === null ? 'Say it: “lunch 350 taka yesterday”' : hearing || 'Listening…'}</span>
+            <span aria-live="polite">{hearing === null ? t('Say it: “lunch 350 taka yesterday”') : hearing || t('Listening…')}</span>
           </div>
         )}
         <fieldset disabled={readOnly} style={{ border: 0, padding: 0, margin: 0, display: 'contents' }}>
@@ -127,64 +130,64 @@ function Editor({ b, existing, draft }: { b: Book; existing: Transaction | null;
             <div className={`segmented ${type}`} role="tablist">
               {kinds.map((k) => (
                 <button type="button" role="tab" key={k} aria-selected={type === k} className={type === k ? 'on' : ''}
-                  onClick={() => { setType(k); setError(null) }}>{k === 'expense' ? 'Expense' : 'Income'}</button>
+                  onClick={() => { setType(k); setError(null) }}>{k === 'expense' ? t('Expense') : t('Income')}</button>
               ))}
             </div>
           )}
-          <label className="field"><span>Amount ({b.currency})</span>
+          <label className="field"><span>{t('Amount ({0})', b.currency)}</span>
             <input className="input amount" style={{ color: accent }} inputMode="decimal" autoFocus={!existing} placeholder="0"
-              value={amountText} onChange={(e) => { setAmountText(e.target.value.replace(/[^0-9.,+\-*/×÷]/g, '')); setError(null) }} aria-describedby="amount-hint" />
+              value={amountText} onChange={(e) => { setAmountText(asciiDigits(e.target.value).replace(/[^0-9.,+\-*/×÷]/g, '')); setError(null) }} aria-describedby="amount-hint" />
             <span id="amount-hint" className="hint">
-              {amount && /[+\-*/×÷]/.test(amountText) ? `= ${formatMoney(amount, b.currency)}` : 'Tip: you can type sums like 120+35'}
+              {amount && /[+\-*/×÷]/.test(amountText) ? `= ${formatMoney(amount, b.currency)}` : t('Tip: you can type sums like 120+35')}
             </span>
           </label>
           {error && <p className="error-text" role="alert">{error}</p>}
 
-          <label className="field"><span>Title</span>
-            <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder={category(b, categoryId ?? cats[0].id).name} />
+          <label className="field"><span>{t('Title')}</span>
+            <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={200} placeholder={categoryName(category(b, categoryId ?? cats[0].id))} />
           </label>
 
-          <div className="field"><span>Category</span>
+          <div className="field"><span>{t('Category')}</span>
             <div className="cat-grid">
               {cats.map((c) => {
                 const on = (categoryId ?? cats[0].id) === c.id
-                return <button type="button" key={c.id} className={on ? 'on' : ''} onClick={() => setCategoryId(c.id)} aria-pressed={on}><CategoryIcon c={c} size={36} />{c.name}</button>
+                return <button type="button" key={c.id} className={on ? 'on' : ''} onClick={() => setCategoryId(c.id)} aria-pressed={on}><CategoryIcon c={c} size={36} />{categoryName(c)}</button>
               })}
             </div>
           </div>
 
           {splitting && (
             <>
-              <div className="field"><span>Paid by</span><PeoplePicker people={people} selected={paidBy} me={me} b={b} onSelect={setPaidBy} /></div>
+              <div className="field"><span>{t('Paid by')}</span><PeoplePicker people={people} selected={paidBy} me={me} b={b} onSelect={setPaidBy} /></div>
               <SplitEditor b={b} people={people} amount={amount ?? 0} state={split} onChange={(s) => { setSplit(s); setError(null) }} />
             </>
           )}
 
           <div className="grid-2" style={{ gap: 14 }}>
-            <label className="field"><span>Date</span>
+            <label className="field"><span>{t('Date')}</span>
               <input className="input" type="date" value={date} max="2100-12-31" onChange={(e) => e.target.value && setDate(e.target.value)} />
             </label>
-            <label className="field"><span>Paid with</span>
+            <label className="field"><span>{t('Paid with')}</span>
               <select className="input" value={payment} onChange={(e) => setPayment(e.target.value)}>
-                {[...new Set([...PAYMENT_METHODS, payment])].map((m) => <option key={m}>{m}</option>)}
+                {[...new Set([...PAYMENT_METHODS, payment])].map((m) => <option key={m} value={m}>{t(m)}</option>)}
               </select>
             </label>
           </div>
 
-          <label className="field"><span>Note</span>
-            <textarea className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={2} placeholder="Optional" />
+          <label className="field"><span>{t('Note')}</span>
+            <textarea className="input" value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={2} placeholder={t('Optional')} />
           </label>
 
           {!existing && canRecurring && (
             <div className="stack" style={{ gap: 10 }}>
               <label className="hstack spread">
-                <span className="hstack"><Repeat size={18} color="var(--primary)" /><b>Repeat automatically</b></span>
-                <Switch checked={recurring} onChange={setRecurring} label="Repeat automatically" />
+                <span className="hstack"><Repeat size={18} color="var(--primary)" /><b>{t('Repeat automatically')}</b></span>
+                <Switch checked={recurring} onChange={setRecurring} label={t('Repeat automatically')} />
               </label>
               {recurring && (
                 <>
-                  <div className="chips">{FREQUENCIES.map((f) => <button type="button" key={f.key} className={`chip${frequency === f.key ? ' on' : ''}`} onClick={() => setFrequency(f.key)}>{f.label}</button>)}</div>
-                  <span className="hint">Next one is added on {fullLabel(nextDate(frequency, date))}.</span>
+                  <div className="chips">{FREQUENCIES.map((f) => <button type="button" key={f.key} className={`chip${frequency === f.key ? ' on' : ''}`} onClick={() => setFrequency(f.key)}>{t(f.label)}</button>)}</div>
+                  <span className="hint">{t('Next one is added on {0}.', fullLabel(nextDate(frequency, date)))}</span>
                 </>
               )}
             </div>
@@ -192,17 +195,17 @@ function Editor({ b, existing, draft }: { b: Book; existing: Transaction | null;
         </fieldset>
 
         {existing && existing.createdByName && (
-          <p className="hint">Added by {existing.createdByName}{b.splitMode ? '' : existing.paidBy && existing.paidBy !== existing.createdBy ? ` · paid by ${memberName(b, existing.paidBy)}` : ''}</p>
+          <p className="hint">{t('Added by {0}', existing.createdByName)}{b.splitMode ? '' : existing.paidBy && existing.paidBy !== existing.createdBy ? ` · ${t('paid by {0}', memberName(b, existing.paidBy))}` : ''}</p>
         )}
         {readOnly ? (
-          <div className="banner"><Lock size={18} style={{ flex: 'none' }} />View only. Your role ({ROLES[bookAccess(b, me).role].label}) can't change entries other people added.</div>
+          <div className="banner"><Lock size={18} style={{ flex: 'none' }} />{t("View only. Your role ({0}) can't change entries other people added.", t(ROLES[bookAccess(b, me).role].label))}</div>
         ) : (
-          <button className="btn block" type="submit">{existing ? 'Update' : 'Save'}</button>
+          <button className="btn block" type="submit">{existing ? t('Update') : t('Save')}</button>
         )}
       </form>
 
       {confirmDelete && existing && (
-        <Confirm title="Delete this transaction?" text="Everyone in the book will stop seeing it. You can undo right after." confirm="Delete" danger
+        <Confirm title={t('Delete this transaction?')} text={t('Everyone in the book will stop seeing it. You can undo right after.')} confirm={t('Delete')} danger
           onConfirm={() => { deleteTransaction(existing); back() }} onClose={() => setConfirmDelete(false)} />
       )}
     </div>
@@ -235,7 +238,7 @@ function initialSplit(people: Person[], existing: Transaction | null): SplitStat
 function splitResult(s: SplitState, amount: number, people: Person[]): [Record<string, number>, string | null] {
   if (s.type === 'equal') {
     const ids = people.filter((p) => s.included[p.id]).map((p) => p.id)
-    if (!ids.length) return [{}, 'Pick at least one person to split with']
+    if (!ids.length) return [{}, t('Pick at least one person to split with')]
     // Everyone included: store empty so people added later aren't left out.
     if (ids.length === people.length) return [{}, null]
     return [Object.fromEntries(ids.map((id) => [id, 1])), null]
@@ -243,18 +246,18 @@ function splitResult(s: SplitState, amount: number, people: Person[]): [Record<s
   if (s.type === 'exact') {
     const map = Object.fromEntries(people.flatMap((p) => { const v = parseAmount(s.exact[p.id] ?? ''); return v ? [[p.id, v]] : [] }))
     const diff = amount - Object.values(map).reduce((a, x) => a + x, 0)
-    return [map, Math.abs(diff) > 0.009 ? 'Amounts must add up to the total' : null]
+    return [map, Math.abs(diff) > 0.009 ? t('Amounts must add up to the total') : null]
   }
   const map = Object.fromEntries(people.flatMap((p) => ((s.shares[p.id] ?? 0) > 0 ? [[p.id, s.shares[p.id]]] : [])))
-  return [map, Object.keys(map).length ? null : 'Give at least one person a share']
+  return [map, Object.keys(map).length ? null : t('Give at least one person a share')]
 }
 
 function PeoplePicker({ people, selected, me, b, onSelect }: { people: Person[]; selected: string; me: string; b: Book; onSelect: (id: string) => void }) {
   return (
-    <div className="chips" role="radiogroup" aria-label="Paid by">
+    <div className="chips" role="radiogroup" aria-label={t('Paid by')}>
       {people.map((p) => (
-        <button type="button" role="radio" aria-checked={p.id === selected} key={p.id} className={`chip${p.id === selected ? ' on' : ''}`} onClick={() => onSelect(p.id)} style={{ height: 40, paddingLeft: 4 }}>
-          <Avatar name={p.name} id={p.id} photo={b.members[p.id]?.photoUrl} small />{p.id === me ? 'You' : p.name}
+        <button type="button" role="radio" aria-checked={p.id === selected} key={p.id} className={`chip${p.id === selected ? ' on' : ''}`} onClick={() => onSelect(p.id)} style={{ height: 40, paddingInlineStart: 4 }}>
+          <Avatar name={p.name} id={p.id} photo={b.members[p.id]?.photoUrl} small />{p.id === me ? t('You') : p.name}
         </button>
       ))}
     </div>
@@ -272,32 +275,32 @@ function SplitEditor({ b, people, amount, state, onChange }: { b: Book; people: 
 
   return (
     <div className="field">
-      <span>Split</span>
+      <span>{t('Split')}</span>
       <div className="segmented" role="tablist">
-        {SPLIT_TYPES.map((t) => <button type="button" role="tab" aria-selected={state.type === t.key} key={t.key} className={state.type === t.key ? 'on' : ''} onClick={() => set({ type: t.key })}>{t.label}</button>)}
+        {SPLIT_TYPES.map((s) => <button type="button" role="tab" aria-selected={state.type === s.key} key={s.key} className={state.type === s.key ? 'on' : ''} onClick={() => set({ type: s.key })}>{t(s.label)}</button>)}
       </div>
       <div className="list">
         {people.map((p) => (
           <div key={p.id} className="row static" style={{ padding: '8px 4px' }}>
             <Avatar name={p.name} id={p.id} photo={b.members[p.id]?.photoUrl} small />
-            <span className="grow title" style={{ fontWeight: 550 }}>{p.name}{p.isGuest && <span className="hint"> · guest</span>}</span>
+            <span className="grow title" style={{ fontWeight: 550 }}>{p.name}{p.isGuest && <span className="hint"> · {t('guest')}</span>}</span>
             {state.type === 'equal' && (
               <>
                 <span className="hint">{state.included[p.id] && preview[p.id] !== undefined ? formatMoney(preview[p.id], b.currency) : ''}</span>
                 <input type="checkbox" checked={!!state.included[p.id]} onChange={(e) => set({ included: { ...state.included, [p.id]: e.target.checked } })}
-                  aria-label={`Include ${p.name}`} style={{ width: 20, height: 20, accentColor: 'var(--primary)' }} />
+                  aria-label={t('Include {0}', p.name)} style={{ width: 20, height: 20, accentColor: 'var(--primary)' }} />
               </>
             )}
             {state.type === 'exact' && (
               <input className="input" style={{ width: 120, height: 40 }} inputMode="decimal" placeholder="0" value={state.exact[p.id] ?? ''}
-                onChange={(e) => set({ exact: { ...state.exact, [p.id]: e.target.value.replace(/[^0-9.,]/g, '') } })} aria-label={`${p.name}'s amount`} />
+                onChange={(e) => set({ exact: { ...state.exact, [p.id]: amountInput(e.target.value) } })} aria-label={t("{0}'s amount", p.name)} />
             )}
             {state.type === 'shares' && (
               <span className="hstack" style={{ gap: 4 }}>
-                <span className="hint" style={{ minWidth: 70, textAlign: 'right' }}>{preview[p.id] ? formatMoney(preview[p.id], b.currency) : ''}</span>
-                <button type="button" className="icon-btn" onClick={() => set({ shares: { ...state.shares, [p.id]: Math.max(0, (state.shares[p.id] ?? 0) - 1) } })} aria-label={`Fewer shares for ${p.name}`}><Minus size={16} /></button>
-                <b style={{ minWidth: 18, textAlign: 'center' }}>{state.shares[p.id] ?? 0}</b>
-                <button type="button" className="icon-btn" onClick={() => set({ shares: { ...state.shares, [p.id]: (state.shares[p.id] ?? 0) + 1 } })} aria-label={`More shares for ${p.name}`}><Plus size={16} /></button>
+                <span className="hint" style={{ minWidth: 70, textAlign: 'end' }}>{preview[p.id] ? formatMoney(preview[p.id], b.currency) : ''}</span>
+                <button type="button" className="icon-btn" onClick={() => set({ shares: { ...state.shares, [p.id]: Math.max(0, (state.shares[p.id] ?? 0) - 1) } })} aria-label={t('Fewer shares for {0}', p.name)}><Minus size={16} /></button>
+                <b style={{ minWidth: 18, textAlign: 'center' }}>{localDigits(state.shares[p.id] ?? 0)}</b>
+                <button type="button" className="icon-btn" onClick={() => set({ shares: { ...state.shares, [p.id]: (state.shares[p.id] ?? 0) + 1 } })} aria-label={t('More shares for {0}', p.name)}><Plus size={16} /></button>
               </span>
             )}
           </div>
@@ -305,7 +308,7 @@ function SplitEditor({ b, people, amount, state, onChange }: { b: Book; people: 
       </div>
       {state.type === 'exact' && (
         <span className={Math.abs(exactLeft) > 0.009 ? 'error-text' : 'hint'}>
-          {Math.abs(exactLeft) <= 0.009 ? 'Adds up ✓' : exactLeft > 0 ? `${formatMoney(exactLeft, b.currency)} left to assign` : `${formatMoney(-exactLeft, b.currency)} too much`}
+          {Math.abs(exactLeft) <= 0.009 ? t('Adds up ✓') : exactLeft > 0 ? t('{0} left to assign', formatMoney(exactLeft, b.currency)) : t('{0} too much', formatMoney(-exactLeft, b.currency))}
         </span>
       )}
     </div>
@@ -322,27 +325,27 @@ function SettlementDetail({ b, tx }: { b: Book; tx: Transaction }) {
   return (
     <div className="page narrow">
       <header className="topbar">
-        <button className="icon-btn" onClick={back} aria-label="Back"><ArrowLeft size={22} /></button>
-        <h1>Settle-up payment</h1>
-        {canDelete(b, uid, tx) && <button className="icon-btn" onClick={() => setConfirm(true)} aria-label="Delete"><Trash2 size={20} /></button>}
+        <button className="icon-btn" onClick={back} aria-label={t('Back')}><ArrowLeft size={22} /></button>
+        <h1>{t('Settle-up payment')}</h1>
+        {canDelete(b, uid, tx) && <button className="icon-btn" onClick={() => setConfirm(true)} aria-label={t('Delete')}><Trash2 size={20} /></button>}
       </header>
       <div className="card stack" style={{ alignItems: 'center', textAlign: 'center', gap: 14 }}>
         <div className="hstack" style={{ gap: 18 }}>
           <Avatar name={memberName(b, tx.paidBy)} id={tx.paidBy} photo={b.members[tx.paidBy]?.photoUrl} />
-          <span style={{ fontSize: 22 }}>→</span>
+          <span className="flip" style={{ fontSize: 22 }}>→</span>
           <Avatar name={memberName(b, settledTo(tx))} id={settledTo(tx) ?? '?'} photo={b.members[settledTo(tx) ?? '']?.photoUrl} />
         </div>
         <b style={{ fontSize: 28 }}>{formatMoney(tx.amount, b.currency)}</b>
-        <p><b>{memberName(b, tx.paidBy)}</b> paid <b>{memberName(b, settledTo(tx))}</b></p>
+        <p>{rich('{0} paid {1}', <b>{memberName(b, tx.paidBy)}</b>, <b>{memberName(b, settledTo(tx))}</b>)}</p>
         <div style={{ width: '100%' }}>
-          <div className="kv"><span>Date</span><b>{fullLabel(tx.date)}</b></div>
-          <div className="kv"><span>Method</span><b>{tx.paymentMethod}</b></div>
-          {tx.note && <div className="kv"><span>Note</span><b>{tx.note}</b></div>}
-          <div className="kv"><span>Recorded by</span><b>{tx.createdByName}</b></div>
+          <div className="kv"><span>{t('Date')}</span><b>{fullLabel(tx.date)}</b></div>
+          <div className="kv"><span>{t('Method')}</span><b>{t(tx.paymentMethod)}</b></div>
+          {tx.note && <div className="kv"><span>{t('Note')}</span><b>{tx.note}</b></div>}
+          <div className="kv"><span>{t('Recorded by')}</span><b>{tx.createdByName}</b></div>
         </div>
-        <p className="hint">Settle-ups move balances, not spending: they don't count in totals or budgets.</p>
+        <p className="hint">{t("Settle-ups move balances, not spending: they don't count in totals or budgets.")}</p>
       </div>
-      {confirm && <Confirm title="Delete this payment?" text="Balances go back to how they were before it." confirm="Delete" danger onConfirm={() => { deleteTransaction(tx); back() }} onClose={() => setConfirm(false)} />}
+      {confirm && <Confirm title={t('Delete this payment?')} text={t('Balances go back to how they were before it.')} confirm={t('Delete')} danger onConfirm={() => { deleteTransaction(tx); back() }} onClose={() => setConfirm(false)} />}
     </div>
   )
 }

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router'
 import { firebaseReady } from './data/firebase'
+import { useLanguage } from './state/language'
 import { AppProvider, useApp } from './state/app'
 import { Loading, Toasts } from './ui/components/ui'
 import { Shell } from './ui/Shell'
@@ -9,6 +10,8 @@ import { Login } from './ui/screens/Login'
 import { Home } from './ui/screens/Home'
 import { BookEditor, InviteCard, JoinBookSheet } from './ui/sheets/BookSheets'
 import { AppLogo, Empty } from './ui/components/ui'
+import { rich } from './ui/components/rich'
+import { t } from './core/i18n'
 
 // Less-used screens load on demand to keep the first load small.
 const Activity = lazy(() => import('./ui/screens/Activity'))
@@ -24,12 +27,14 @@ const Tasks = lazy(() => import('./ui/screens/Tasks'))
 const Assistant = lazy(() => import('./ui/screens/Assistant'))
 
 export default function App() {
+  const lang = useLanguage()
   if (!firebaseReady) return <><Theme /><SetupNeeded /></>
   return (
     <AppProvider>
       <Theme />
       <BrowserRouter>
-        <Gate />
+        {/* A new language redraws every screen; the data stays loaded. */}
+        <Gate key={lang} />
       </BrowserRouter>
       <Toasts />
     </AppProvider>
@@ -40,8 +45,8 @@ function Gate() {
   const { user, books, booksError } = useApp()
   if (user === undefined) return <Loading />
   if (user === null) return <Login />
-  if (booksError) return <Empty emoji="⚠️" title="Couldn't load your books" text={booksError} />
-  if (books === null) return <Loading label="Loading your books…" />
+  if (booksError) return <Empty emoji="⚠️" title={t("Couldn't load your books")} text={booksError} />
+  if (books === null) return <Loading label={t('Loading your books…')} />
   if (books.length === 0) return <Welcome />
   return (
     <Shell>
@@ -73,8 +78,8 @@ function Shortcuts() {
   const nav = useNavigate()
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement
-      if (e.metaKey || e.ctrlKey || e.altKey || t.closest('input, textarea, select, [contenteditable], [role=dialog]')) return
+      const at = e.target as HTMLElement
+      if (e.metaKey || e.ctrlKey || e.altKey || at.closest('input, textarea, select, [contenteditable], [role=dialog]')) return
       if (e.key === 'n' || e.key === 'N') { e.preventDefault(); nav('/add') }
     }
     document.addEventListener('keydown', onKey)
@@ -90,14 +95,14 @@ function Welcome() {
     <div className="center" style={{ padding: 20 }}>
       <div className="card stack" style={{ width: 'min(460px, 100%)', alignItems: 'center', textAlign: 'center', gap: 14 }}>
         <AppLogo size={64} />
-        <h2 style={{ fontSize: 22, fontWeight: 800 }}>Start your first book</h2>
-        <p className="muted">A book holds shared expenses: one for the household, another for a trip. Invite your family and everyone sees the same numbers.</p>
+        <h2 style={{ fontSize: 22, fontWeight: 800 }}>{t('Start your first book')}</h2>
+        <p className="muted">{t('A book holds shared expenses: one for the household, another for a trip. Invite your family and everyone sees the same numbers.')}</p>
         {invites.map((b) => <InviteCard key={b.id} b={b} onAccept={() => acceptInvite(b)} onDecline={() => declineInvite(b)} />)}
-        <button className="btn block" onClick={() => setSheet('create')}>Create a book</button>
-        <button className="btn outline block" onClick={() => setSheet('join')}>Join with invite code</button>
-        <button className="btn text" onClick={signOut}>Sign out</button>
+        <button className="btn block" onClick={() => setSheet('create')}>{t('Create a book')}</button>
+        <button className="btn outline block" onClick={() => setSheet('join')}>{t('Join with invite code')}</button>
+        <button className="btn text" onClick={signOut}>{t('Sign out')}</button>
       </div>
-      {sheet === 'create' && <BookEditor title="New book" confirmLabel="Create book" showType showInvites onConfirm={createBook} onClose={() => setSheet(null)} />}
+      {sheet === 'create' && <BookEditor title={t('New book')} confirmLabel={t('Create book')} showType showInvites onConfirm={createBook} onClose={() => setSheet(null)} />}
       {sheet === 'join' && <JoinBookSheet onClose={() => setSheet(null)} />}
     </div>
   )
@@ -108,8 +113,9 @@ function SetupNeeded() {
     <div className="center" style={{ padding: 20 }}>
       <div className="card stack" style={{ width: 'min(520px, 100%)', gap: 12 }}>
         <AppLogo size={56} />
-        <h2 style={{ fontSize: 20, fontWeight: 800 }}>Firebase isn't configured</h2>
-        <p className="muted">Copy <code>web/.env.example</code> to <code>web/.env.local</code> and fill in the web app config from Firebase console → Project settings → Your apps. Or run <code>npm run dev:emulator</code> to try it locally.</p>
+        <h2 style={{ fontSize: 20, fontWeight: 800 }}>{t("Firebase isn't configured")}</h2>
+        <p className="muted">{rich('Copy {0} to {1} and fill in the web app config from Firebase console → Project settings → Your apps. Or run {2} to try it locally.',
+          <code>web/.env.example</code>, <code>web/.env.local</code>, <code>npm run dev:emulator</code>)}</p>
       </div>
     </div>
   )

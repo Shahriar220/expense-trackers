@@ -5,10 +5,15 @@ import {
   type Access, type Permission,
 } from '../../core/roles'
 import { ROLE_ICONS, Sheet, Switch } from '../components/ui'
+import { t } from '../../core/i18n'
+
+const CONFIRM = {
+  invite: (role: string) => t('Invite as {0}', role), join: (role: string) => t('Join as {0}', role), save: (role: string) => t('Save as {0}', role),
+}
 
 /** Pick a preset role, or switch individual permissions on and off. */
 export function RoleSheet({ title, subtitle, initial, confirmLabel, onConfirm, onClose }: {
-  title: string; subtitle?: string; initial: Access; confirmLabel: string
+  title: string; subtitle?: string; initial: Access; confirmLabel: 'invite' | 'join' | 'save'
   onConfirm: (a: Access) => void; onClose: () => void
 }) {
   const [access, setAccess] = useState<Access>(initial.role === 'owner' ? accessOf('admin') : initial)
@@ -25,8 +30,8 @@ export function RoleSheet({ title, subtitle, initial, confirmLabel, onConfirm, o
       <b style={{ fontSize: 13, color: 'var(--on-2)' }}>{label}</b>
       {perms.map((p) => (
         <label key={p} className="hstack spread" style={{ padding: '4px 2px' }}>
-          <span>{PERMISSION_LABEL[p]}</span>
-          <Switch checked={access.perms.includes(p)} onChange={(v) => toggle(p, v)} label={`${label}: ${PERMISSION_LABEL[p]}`} />
+          <span>{t(PERMISSION_LABEL[p])}</span>
+          <Switch checked={access.perms.includes(p)} onChange={(v) => toggle(p, v)} label={`${label}: ${t(PERMISSION_LABEL[p])}`} />
         </label>
       ))}
     </div>
@@ -34,7 +39,7 @@ export function RoleSheet({ title, subtitle, initial, confirmLabel, onConfirm, o
 
   return (
     <Sheet title={title} subtitle={subtitle} onClose={onClose}>
-      <div className="stack" role="radiogroup" aria-label="Role" style={{ gap: 8 }}>
+      <div className="stack" role="radiogroup" aria-label={t('Role')} style={{ gap: 8 }}>
         {ASSIGNABLE.map((r) => {
           const Icon = ROLE_ICONS[r]
           const on = access.role === r
@@ -43,8 +48,8 @@ export function RoleSheet({ title, subtitle, initial, confirmLabel, onConfirm, o
               style={{ border: `1.5px solid ${on ? 'var(--primary)' : 'var(--outline)'}`, background: on ? 'color-mix(in srgb, var(--primary) 9%, transparent)' : undefined }}>
               <span className="cat-icon" style={{ background: 'color-mix(in srgb, var(--primary) 14%, transparent)', color: 'var(--primary)' }}><Icon size={20} /></span>
               <span className="grow">
-                <span className="title" style={{ display: 'block' }}>{ROLES[r].label}</span>
-                <span className="sub" style={{ display: 'block', whiteSpace: 'normal' }}>{ROLES[r].description}</span>
+                <span className="title" style={{ display: 'block' }}>{t(ROLES[r].label)}</span>
+                <span className="sub" style={{ display: 'block', whiteSpace: 'normal' }}>{t(ROLES[r].description)}</span>
               </span>
               <input type="radio" readOnly checked={on} tabIndex={-1} aria-hidden style={{ accentColor: 'var(--primary)', width: 18, height: 18 }} />
             </button>
@@ -53,18 +58,18 @@ export function RoleSheet({ title, subtitle, initial, confirmLabel, onConfirm, o
       </div>
 
       <button className="btn text" style={{ alignSelf: 'flex-start' }} onClick={() => setCustom(!custom)} aria-expanded={custom}>
-        {custom ? <ChevronUp size={18} /> : <ChevronDown size={18} />} Customize permissions
-        {access.role === 'custom' && <span className="badge">Custom</span>}
+        {custom ? <ChevronUp size={18} /> : <ChevronDown size={18} />} {t('Customize permissions')}
+        {access.role === 'custom' && <span className="badge">{t('Custom')}</span>}
       </button>
       {custom && (
         <div className="card flat stack" style={{ background: 'var(--surface-2)' }}>
-          {group('Expenses', EXPENSE_PERMS)}
-          {group('Income', INCOME_PERMS)}
-          {group('Book', BOOK_PERMS)}
+          {group(t('Expenses'), EXPENSE_PERMS)}
+          {group(t('Income'), INCOME_PERMS)}
+          {group(t('Book'), BOOK_PERMS)}
         </div>
       )}
-      <div className="banner"><Info size={18} style={{ flex: 'none' }} />Anyone who can add income or expenses can always edit and delete the entries they added themselves.</div>
-      <button className="btn block" onClick={() => { onConfirm(access); onClose() }}>{confirmLabel} as {ROLES[access.role].label}</button>
+      <div className="banner"><Info size={18} style={{ flex: 'none' }} />{t('Anyone who can add income or expenses can always edit and delete the entries they added themselves.')}</div>
+      <button className="btn block" onClick={() => { onConfirm(access); onClose() }}>{CONFIRM[confirmLabel](t(ROLES[access.role].label))}</button>
     </Sheet>
   )
 }

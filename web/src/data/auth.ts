@@ -5,6 +5,7 @@ import {
 import { fbAuth } from './firebase'
 import { saveUserDoc } from './repo'
 import { disablePush } from './push'
+import { language, t } from '../core/i18n'
 
 export async function signInWithEmail(email: string, password: string) {
   const { user } = await signInWithEmailAndPassword(fbAuth(), email.trim(), password)
@@ -22,7 +23,10 @@ export async function signInWithGoogle() {
   await saveUserDoc(user)
 }
 
-export const sendPasswordReset = (email: string) => sendPasswordResetEmail(fbAuth(), email.trim())
+export const sendPasswordReset = (email: string) => {
+  fbAuth().languageCode = language()
+  return sendPasswordResetEmail(fbAuth(), email.trim())
+}
 
 export async function updateDisplayName(name: string) {
   const user = fbAuth().currentUser
@@ -40,18 +44,18 @@ export async function signOut() {
 export function friendlyAuthError(e: unknown): string {
   const code = (e as { code?: string })?.code ?? ''
   const map: Record<string, string> = {
-    'auth/invalid-credential': 'Wrong email or password.',
-    'auth/invalid-email': "That email address doesn't look right.",
-    'auth/user-not-found': 'No account with that email. Create one instead?',
-    'auth/wrong-password': 'Wrong email or password.',
-    'auth/email-already-in-use': 'That email already has an account. Sign in instead.',
-    'auth/weak-password': 'Use at least 6 characters for the password.',
-    'auth/too-many-requests': 'Too many attempts. Wait a minute and try again.',
-    'auth/network-request-failed': 'No internet connection.',
-    'auth/popup-closed-by-user': 'Google sign-in was closed before finishing.',
-    'auth/popup-blocked': 'Your browser blocked the Google sign-in window. Allow pop-ups for this site.',
-    'auth/unauthorized-domain': 'This website address is not allowed to sign in yet (add it in Firebase → Authentication → Settings → Authorized domains).',
-    'auth/operation-not-allowed': 'This sign-in method is turned off in Firebase Authentication.',
+    'auth/invalid-credential': t('Wrong email or password.'),
+    'auth/invalid-email': t("That email address doesn't look right."),
+    'auth/user-not-found': t('No account with that email. Create one instead?'),
+    'auth/wrong-password': t('Wrong email or password.'),
+    'auth/email-already-in-use': t('That email already has an account. Sign in instead.'),
+    'auth/weak-password': t('Use at least 6 characters for the password.'),
+    'auth/too-many-requests': t('Too many attempts. Wait a minute and try again.'),
+    'auth/network-request-failed': t('No internet connection.'),
+    'auth/popup-closed-by-user': t('Google sign-in was closed before finishing.'),
+    'auth/popup-blocked': t('Your browser blocked the Google sign-in window. Allow pop-ups for this site.'),
+    'auth/unauthorized-domain': t('This website address is not allowed to sign in yet (add it in Firebase → Authentication → Settings → Authorized domains).'),
+    'auth/operation-not-allowed': t('This sign-in method is turned off in Firebase Authentication.'),
   }
-  return map[code] ?? (e instanceof Error ? e.message : 'Something went wrong.')
+  return map[code] ?? (e instanceof Error ? e.message : t('Something went wrong.'))
 }

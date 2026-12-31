@@ -1,10 +1,12 @@
 package com.example.expensecalculator.data
 
+import com.example.expensecalculator.util.tr
+
 /**
  * What a member may do in a book. Stored as these keys in Firestore; firestore.rules checks
  * the same keys, so keep the two in step.
  */
-enum class Permission(val key: String, val label: String) {
+enum class Permission(val key: String, private val english: String) {
     ADD_EXPENSE("addExpense", "Add"),
     EDIT_EXPENSE("editExpense", "Edit anyone's"),
     DELETE_EXPENSE("deleteExpense", "Delete anyone's"),
@@ -14,6 +16,8 @@ enum class Permission(val key: String, val label: String) {
     MANAGE_BOOK("manageBook", "Budgets, categories, recurring and book settings"),
     MANAGE_MEMBERS("manageMembers", "Invite people, remove members and change roles");
 
+    val label: String get() = tr(english)
+
     companion object {
         fun from(key: String?) = entries.firstOrNull { it.key == key }
         val EXPENSE = listOf(ADD_EXPENSE, EDIT_EXPENSE, DELETE_EXPENSE)
@@ -22,7 +26,9 @@ enum class Permission(val key: String, val label: String) {
     }
 }
 
-enum class Role(val key: String, val label: String, val description: String, val preset: Set<Permission>?) {
+enum class Role(
+    val key: String, private val english: String, private val englishDescription: String, val preset: Set<Permission>?,
+) {
     OWNER("owner", "Owner", "Created the book. Can do everything, including deleting it.", Permission.entries.toSet()),
     ADMIN("admin", "Admin", "Everything: all entries, budgets and settings, and managing members.", Permission.entries.toSet()),
     MEMBER(
@@ -35,6 +41,9 @@ enum class Role(val key: String, val label: String, val description: String, val
     ),
     VIEWER("viewer", "Viewer", "Can see everything but change nothing.", emptySet()),
     CUSTOM("custom", "Custom", "Pick exactly what they can do.", null);
+
+    val label: String get() = tr(english)
+    val description: String get() = tr(englishDescription)
 
     companion object {
         fun from(key: String?) = entries.firstOrNull { it.key == key } ?: CUSTOM

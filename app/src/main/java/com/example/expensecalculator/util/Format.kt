@@ -5,10 +5,13 @@ import java.time.LocalDate
 import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
+import java.time.temporal.TemporalAccessor
 import java.util.Currency
 import java.util.Locale
 
-data class CurrencyOption(val code: String, val symbol: String, val name: String)
+class CurrencyOption(val code: String, val symbol: String, private val english: String) {
+    val name: String get() = tr(english)
+}
 
 val CURRENCIES = listOf(
     CurrencyOption("BDT", "৳", "Bangladeshi Taka"),
@@ -36,43 +39,71 @@ fun defaultCurrencyCode(): String =
         ?.takeIf { c -> CURRENCIES.any { it.code == c } } ?: "BDT"
 
 private val numberFormat: NumberFormat
-    get() = NumberFormat.getNumberInstance(Locale.getDefault()).apply {
+    get() = NumberFormat.getNumberInstance(Language.locale()).apply {
         minimumFractionDigits = 0
         maximumFractionDigits = 2
     }
 
-fun formatMoney(amount: Double, currency: String): String {
+/** Every language writes numbers with the digits of [localDigits], whatever this phone's formats use. */
+private fun uniformDigits(s: String) = localDigits(asciiDigits(s))
+
+private fun money(amount: Double, currency: String): String {
     val sign = if (amount < 0) "-" else ""
-    return "$sign${currencySymbol(currency)}${numberFormat.format(kotlin.math.abs(amount))}"
+    return "$sign${currencySymbol(currency)}${uniformDigits(numberFormat.format(kotlin.math.abs(amount)))}"
 }
+
+fun formatMoney(amount: Double, currency: String): String = ltr(money(amount, currency))
+
+/** An amount with its own sign in front, "+৳500", kept together in right-to-left text. */
+fun formatSigned(sign: String, amount: Double, currency: String): String = ltr(sign + money(amount, currency))
 
 /** 12500 -> 12.5K. Used on chart axes where space is tight. */
 fun formatCompact(amount: Double): String {
     val a = kotlin.math.abs(amount)
-    return when {
-        a >= 1_000_000 -> String.format(Locale.US, "%.1fM", amount / 1_000_000)
-        a >= 1_000 -> String.format(Locale.US, "%.1fK", amount / 1_000)
-        else -> String.format(Locale.US, "%.0f", amount)
-    }.replace(".0", "")
+    return localDigits(
+        when {
+            a >= 1_000_000 -> String.format(Locale.US, "%.1fM", amount / 1_000_000)
+            a >= 1_000 -> String.format(Locale.US, "%.1fK", amount / 1_000)
+            else -> String.format(Locale.US, "%.0f", amount)
+        }.replace(".0", "")
+    )
 }
 
-private val monthFmt = DateTimeFormatter.ofPattern("MMMM yyyy")
-private val shortMonthFmt = DateTimeFormatter.ofPattern("MMM")
-private val dayFmt = DateTimeFormatter.ofPattern("EEE, d MMM")
-private val fullDateFmt = DateTimeFormatter.ofPattern("d MMM yyyy")
+/** "12.5" with [digits] decimals, in the language's own digits. */
+fun formatDecimal(value: Double, digits: Int): String = localDigits(String.format(Locale.US, "%.${digits}f", value))
 
-fun YearMonth.label(): String = format(monthFmt)
-fun YearMonth.shortLabel(): String = format(shortMonthFmt)
-fun LocalDate.fullLabel(): String = format(fullDateFmt)
+/** "45%" */
+fun formatPercent(ratio: Number): String = localDigits("${(ratio.toDouble() * 100).toInt()}%")
+
+/** "21:05" */
+fun formatTime(hour: Int, minute: Int): String = localDigits(String.format(Locale.US, "%02d:%02d", hour, minute))
+
+/** An amount for a text field, which always starts out with 0-9 and a point: 350, 12.50 */
+fun amountText(v: Double): String = if (v % 1.0 == 0.0) v.toLong().toString() else String.format(Locale.US, "%.2f", v)
+
+fun TemporalAccessor.formatDate(pattern: String): String =
+    uniformDigits(DateTimeFormatter.ofPattern(if (Language.rtl) pattern.replace(",", "،") else pattern, Language.locale()).format(this))
+
+fun YearMonth.label(): String = formatDate("MMMM yyyy")
+fun YearMonth.shortLabel(): String = formatDate("MMM")
+fun LocalDate.fullLabel(): String = formatDate("d MMM yyyy")
 
 fun LocalDate.friendlyLabel(): String {
     val today = LocalDate.now()
     return when (ChronoUnit.DAYS.between(this, today)) {
-        0L -> "Today"
-        1L -> "Yesterday"
-        else -> format(dayFmt)
+        0L -> tr("Today")
+        1L -> tr("Yesterday")
+        else -> formatDate("EEE, d MMM")
     }
 }
 
+private val DECIMAL_COMMA = Regex("(^|[^\\d.,])(\\d+),(\\d{1,2})(?![\\d.,])")
+
+/**
+ * Digits of any script as 0-9, without thousands separators. A comma before the last one or two digits
+ * is a decimal comma, "12,50", as Spanish speakers write it: thousands always come in threes.
+ */
+fun plainNumber(text: String): String = asciiDigits(text).replace(DECIMAL_COMMA, "$1$2.$3").replace(",", "")
+
 fun parseAmount(text: String): Double? =
-    text.replace(",", "").trim().toDoubleOrNull()?.takeIf { it > 0 && it < 1e12 }
+    plainNumber(text).trim().toDoubleOrNull()?.takeIf { it > 0 && it < 1e12 }

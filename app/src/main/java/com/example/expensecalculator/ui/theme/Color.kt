@@ -2,6 +2,7 @@ package com.example.expensecalculator.ui.theme
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
+import com.example.expensecalculator.util.tr
 
 /**
  * Color palettes the user can pick in More → Appearance.
@@ -11,7 +12,7 @@ import androidx.compose.ui.graphics.lerp
  * and text that is never 100% black or white.
  */
 enum class AppPalette(
-    val label: String,
+    private val english: String,
     val primary: Color,
     val primaryDark: Color,
     val secondary: Color,
@@ -62,6 +63,8 @@ enum class AppPalette(
         gradient = listOf(Color(0xFF3F3DB8), Color(0xFF5B5BD6), Color(0xFF8B5CF6)),
         gradientDark = listOf(Color(0xFF2E2C8A), Color(0xFF4342A6), Color(0xFF6A46B8)),
     );
+
+    val label: String get() = tr(english)
 
     companion object {
         fun from(name: String?) = entries.firstOrNull { it.name == name } ?: OCEAN

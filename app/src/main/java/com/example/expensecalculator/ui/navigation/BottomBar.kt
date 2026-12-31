@@ -53,6 +53,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.example.expensecalculator.ui.theme.LocalHeroGradient
+import com.example.expensecalculator.util.tr
 
 data class NavTab(val route: String, val label: String, val icon: ImageVector, val selectedIcon: ImageVector)
 
@@ -90,7 +91,7 @@ fun FloatingBottomBar(
                         // Room under the raised button, with its label lined up with the tabs'.
                         Box(Modifier.width(ADD_SIZE + 12.dp).fillMaxHeight().padding(bottom = 10.dp), contentAlignment = Alignment.BottomCenter) {
                             Text(
-                                "Add", style = MaterialTheme.typography.labelMedium,
+                                tr("Add"), style = MaterialTheme.typography.labelMedium,
                                 color = if (addEnabled) cs.primary else cs.onSurfaceVariant.copy(alpha = 0.5f),
                             )
                         }
@@ -144,7 +145,7 @@ private fun TabItem(tab: NavTab, selected: Boolean, modifier: Modifier, onClick:
         }
         Spacer(Modifier.height(4.dp))
         Text(
-            tab.label, color = labelColor, maxLines = 1, softWrap = false,
+            tr(tab.label), color = labelColor, maxLines = 1, softWrap = false,
             style = if (selected) MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold)
             else MaterialTheme.typography.labelMedium,
         )
@@ -190,7 +191,7 @@ private fun AddButton(enabled: Boolean, onClick: () -> Unit) {
             contentAlignment = Alignment.Center,
         ) {
             Icon(
-                Icons.Filled.Add, "Add transaction", tint = Color.White,
+                Icons.Filled.Add, tr("Add transaction"), tint = Color.White,
                 modifier = Modifier.size(32.dp).rotate(rotation),
             )
         }

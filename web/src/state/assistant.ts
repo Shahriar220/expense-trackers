@@ -7,6 +7,7 @@ import type { Book, Transaction } from '../core/models'
 import type { DraftEntry } from '../core/quickEntry'
 import * as llm from '../data/llm'
 import * as repo from '../data/repo'
+import { t } from '../core/i18n'
 
 export interface ChatItem { id: number; fromUser: boolean; text: string; draft: DraftEntry | null }
 
@@ -44,7 +45,7 @@ export async function open() {
       const reason = await llm.whyUnsupported()
       set({ model: reason ? { kind: 'unsupported', reason } : { kind: (await llm.isDownloaded()) ? 'idle' : 'none' } })
     } catch (e) {
-      set({ model: { kind: 'unsupported', reason: `The smarter model isn't available here (${reasonOf(e)}).` } })
+      set({ model: { kind: 'unsupported', reason: t("The smarter model isn't available here ({0}).", reasonOf(e)) } })
     }
   }
   if (screenOpen && state.model.kind === 'idle') await loadModel()
@@ -77,7 +78,7 @@ async function loadModel() {
     set({ model: { kind: 'ready' } })
     if (!screenOpen) close()
   } catch (e) {
-    set({ model: { kind: 'failed', reason: `The model couldn't start (${reasonOf(e)}). Basic answers still work.` } })
+    set({ model: { kind: 'failed', reason: t("The model couldn't start ({0}). Basic answers still work.", reasonOf(e)) } })
   }
 }
 
@@ -94,7 +95,7 @@ export async function downloadModel() {
       set({ model: { kind: 'downloading', ratio } })
     }, mine.signal)
   } catch (e) {
-    set({ model: mine.signal.aborted ? { kind: 'none' } : { kind: 'failed', reason: e instanceof TypeError ? 'The download stopped. Check your connection and try again.' : `The download stopped. ${reasonOf(e)}` } })
+    set({ model: mine.signal.aborted ? { kind: 'none' } : { kind: 'failed', reason: e instanceof TypeError ? t('The download stopped. Check your connection and try again.') : t('The download stopped. {0}', reasonOf(e)) } })
     return
   }
   set({ model: { kind: 'idle' } })
@@ -137,18 +138,19 @@ async function entriesOf(bookId: string, live: unknown): Promise<Transaction[]> 
   return txs
 }
 
-export async function sendMessage(text: string, book: Book, myUid: string | null, live: unknown) {
+/** `shown` is what appears in the chat, when it differs from the question the rules read (a translated suggestion). */
+export async function sendMessage(text: string, book: Book, myUid: string | null, live: unknown, shown = text) {
   const q = text.trim()
   if (!q || state.busy) return
   const mine = owner
   const history = state.chat.slice(-MAX_HISTORY).map(({ fromUser, text: t }) => ({ fromUser, text: t }))
   const add = (item: Omit<ChatItem, 'id'>, busy: boolean) => set({ chat: [...state.chat, { id: nextId++, ...item }], busy })
-  add({ fromUser: true, text: q, draft: null }, true)
+  add({ fromUser: true, text: shown.trim(), draft: null }, true)
   let answer: { text: string; draft: DraftEntry | null }
   try {
     answer = await ask(engine, q, history, { book, txs: await entriesOf(book.id, live), myUid, today: todayIso() })
   } catch {
-    answer = { text: "Sorry, I couldn't read this book's entries right now. Check your connection and try again.", draft: null }
+    answer = { text: t("Sorry, I couldn't read this book's entries right now. Check your connection and try again."), draft: null }
   }
   if (mine === owner) add({ fromUser: false, text: answer.text, draft: answer.draft }, false)
 }

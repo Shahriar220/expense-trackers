@@ -2,12 +2,14 @@ import { useState } from 'react'
 import {
   byCategory, memberShares, monthlyTrend, paymentMethods, projectedSpend, settlementsForShares, summary,
 } from '../../core/analytics'
-import { cssColor } from '../../core/categories'
+import { categoryName, cssColor } from '../../core/categories'
 import { shortMonthLabel } from '../../core/dates'
 import { formatCompact, formatMoney } from '../../core/format'
 import { memberName } from '../../core/models'
 import { useApp, useBook } from '../../state/app'
 import { Avatar, CategoryIcon, Empty, MonthSwitcher, Progress, SectionTitle } from '../components/ui'
+import { rich } from '../components/rich'
+import { localDigits, t, tn } from '../../core/i18n'
 
 export default function Insights() {
   const { monthTxs, rangeTxs, month } = useApp()
@@ -22,20 +24,20 @@ export default function Insights() {
 
   return (
     <div className="page">
-      <header className="topbar wrap"><h1>Insights</h1><MonthSwitcher /></header>
+      <header className="topbar wrap"><h1>{t('Insights')}</h1><MonthSwitcher /></header>
       <div className="segmented" style={{ maxWidth: 360 }} role="tablist">
-        <button role="tab" aria-selected={type === 'expense'} className={type === 'expense' ? 'on' : ''} onClick={() => setType('expense')}>Spending</button>
-        <button role="tab" aria-selected={type === 'income'} className={type === 'income' ? 'on' : ''} onClick={() => setType('income')}>Income</button>
+        <button role="tab" aria-selected={type === 'expense'} className={type === 'expense' ? 'on' : ''} onClick={() => setType('expense')}>{t('Spending')}</button>
+        <button role="tab" aria-selected={type === 'income'} className={type === 'income' ? 'on' : ''} onClick={() => setType('income')}>{t('Income')}</button>
       </div>
 
       <div className="grid-2">
         <div className="card stack" style={{ alignItems: 'center' }}>
-          {cats.length === 0 ? <Empty emoji="📊" title={`No ${type === 'expense' ? 'spending' : 'income'} this month`} /> : (
+          {cats.length === 0 ? <Empty emoji="📊" title={type === 'expense' ? t('No spending this month') : t('No income this month')} /> : (
             <>
-              <Donut parts={cats.map((c) => ({ value: c.amount, color: cssColor(c.category.color), label: c.category.name }))}
-                center={<><span className="muted" style={{ fontSize: 12 }}>Total</span><b style={{ fontSize: 20 }}>{formatMoney(total, b.currency)}</b></>} />
+              <Donut parts={cats.map((c) => ({ value: c.amount, color: cssColor(c.category.color), label: categoryName(c.category) }))}
+                center={<><span className="muted" style={{ fontSize: 12 }}>{t('Total')}</span><b style={{ fontSize: 20 }}>{formatMoney(total, b.currency)}</b></>} />
               {projected !== null && (
-                <p className="hint">At this pace you'll spend about <b>{formatMoney(projected, b.currency)}</b> this month.</p>
+                <p className="hint">{rich("At this pace you'll spend about {0} this month.", <b>{formatMoney(projected, b.currency)}</b>)}</p>
               )}
             </>
           )}
@@ -45,8 +47,8 @@ export default function Insights() {
             <div className="row static" key={c.category.id}>
               <CategoryIcon c={c.category} size={38} />
               <div className="grow stack" style={{ gap: 5 }}>
-                <div className="hstack spread"><b className="title">{c.category.name}</b><b>{formatMoney(c.amount, b.currency)}</b></div>
-                <div className="hstack spread hint"><span>{c.count} transaction{c.count > 1 ? 's' : ''}</span><span>{(c.share * 100).toFixed(1)}%</span></div>
+                <div className="hstack spread"><b className="title">{categoryName(c.category)}</b><b>{formatMoney(c.amount, b.currency)}</b></div>
+                <div className="hstack spread hint"><span>{tn('{0} transaction', '{0} transactions', c.count)}</span><span>{localDigits((c.share * 100).toFixed(1))}%</span></div>
                 <Progress ratio={c.share} />
               </div>
             </div>
@@ -54,7 +56,7 @@ export default function Insights() {
         </div>
       </div>
 
-      <SectionTitle>Last 6 months</SectionTitle>
+      <SectionTitle>{t('Last 6 months')}</SectionTitle>
       <div className="card">
         <Trend data={trend.map(([m, s]) => ({ label: shortMonthLabel(m), income: s.income, expense: s.expense, current: m === month }))} currency={b.currency} />
       </div>
@@ -62,21 +64,21 @@ export default function Insights() {
       <div className="grid-2">
         {shares.length > 0 && (
           <div className="stack">
-            <SectionTitle>Who paid</SectionTitle>
+            <SectionTitle>{t('Who paid')}</SectionTitle>
             <div className="card tight">
               {shares.map((s) => (
                 <div className="row static" key={s.uid}>
                   <Avatar name={s.name} id={s.uid} photo={b.members[s.uid]?.photoUrl} />
                   <div className="grow">
                     <b className="title" style={{ display: 'block' }}>{s.name}</b>
-                    <span className="sub" style={{ display: 'block' }}>Paid {formatMoney(s.paid, b.currency)} · share {formatMoney(s.fairShare, b.currency)}</span>
+                    <span className="sub" style={{ display: 'block' }}>{t('Paid {0} · share {1}', formatMoney(s.paid, b.currency), formatMoney(s.fairShare, b.currency))}</span>
                   </div>
                   <span className={`amt ${s.balance >= 0 ? 'income' : 'expense'}`}>{formatMoney(s.balance, b.currency)}</span>
                 </div>
               ))}
               {settlementsForShares(shares).map((x, i) => (
                 <div key={i} className="banner" style={{ margin: 8 }}>
-                  To split equally: <b>{memberName(b, x.fromUid)}</b> pays <b>{memberName(b, x.toUid)}</b> {formatMoney(x.amount, b.currency)}
+                  {rich('To split equally: {0} pays {1} {2}', <b>{memberName(b, x.fromUid)}</b>, <b>{memberName(b, x.toUid)}</b>, formatMoney(x.amount, b.currency))}
                 </div>
               ))}
             </div>
@@ -84,11 +86,11 @@ export default function Insights() {
         )}
         {methods.length > 0 && (
           <div className="stack">
-            <SectionTitle>By payment method</SectionTitle>
+            <SectionTitle>{t('By payment method')}</SectionTitle>
             <div className="card stack">
               {methods.map(([m, v]) => (
                 <div key={m} className="stack" style={{ gap: 6 }}>
-                  <div className="hstack spread"><span>{m}</span><b>{formatMoney(v, b.currency)}</b></div>
+                  <div className="hstack spread"><span>{t(m)}</span><b>{formatMoney(v, b.currency)}</b></div>
                   <Progress ratio={v / summary(monthTxs).expense} />
                 </div>
               ))}
@@ -131,14 +133,14 @@ function Trend({ data, currency }: { data: { label: string; income: number; expe
   return (
     <div className="stack" style={{ gap: 8 }}>
       <div className="hstack hint" style={{ gap: 16 }}>
-        <span className="hstack" style={{ gap: 6 }}><i className="legend-dot" style={{ background: 'var(--income)' }} />Income</span>
-        <span className="hstack" style={{ gap: 6 }}><i className="legend-dot" style={{ background: 'var(--expense)' }} />Spent</span>
-        <span className="grow" /><span>max {formatCompact(max)}</span>
+        <span className="hstack" style={{ gap: 6 }}><i className="legend-dot" style={{ background: 'var(--income)' }} />{t('Income')}</span>
+        <span className="hstack" style={{ gap: 6 }}><i className="legend-dot" style={{ background: 'var(--expense)' }} />{t('Spent')}</span>
+        <span className="grow" /><span>{t('max {0}', formatCompact(max))}</span>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: `repeat(${data.length}, 1fr)`, gap: 10, alignItems: 'end', height: 160 }}>
         {data.map((d) => (
           <div key={d.label} style={{ display: 'flex', gap: 3, alignItems: 'flex-end', height: '100%', justifyContent: 'center' }}
-            title={`${d.label}: income ${formatMoney(d.income, currency)}, spent ${formatMoney(d.expense, currency)}`}>
+            title={t('{0}: income {1}, spent {2}', d.label, formatMoney(d.income, currency), formatMoney(d.expense, currency))}>
             <div style={{ width: '36%', maxWidth: 22, height: `${(d.income / max) * 100}%`, minHeight: 2, background: 'var(--income)', borderRadius: '5px 5px 2px 2px', opacity: d.current ? 1 : 0.55 }} />
             <div style={{ width: '36%', maxWidth: 22, height: `${(d.expense / max) * 100}%`, minHeight: 2, background: 'var(--expense)', borderRadius: '5px 5px 2px 2px', opacity: d.current ? 1 : 0.55 }} />
           </div>

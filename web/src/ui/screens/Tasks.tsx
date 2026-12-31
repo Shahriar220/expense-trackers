@@ -13,12 +13,13 @@ import { useApp, useBook } from '../../state/app'
 import { Avatar, Confirm, Empty, Loading, Sheet } from '../components/ui'
 import { NotesEditor, NotesView } from '../components/NotesEditor'
 import { plainNotes } from '../../core/notes'
+import { asciiDigits, localDigits, t, tn } from '../../core/i18n'
 
 /** firestore.rules allows 2,000 characters of notes, formatting included. */
 const NOTES_MAX = 2000
 
 const assigneeLabel = (b: Book, a: string, me: string | null) =>
-  a === UNASSIGNED ? 'Unassigned' : a === me ? 'Assigned to me' : `Assigned to ${memberName(b, a).split(' ')[0]}`
+  a === UNASSIGNED ? t('Unassigned') : a === me ? t('Assigned to me') : t('Assigned to {0}', memberName(b, a).split(' ')[0])
 
 export default function Tasks() {
   const { tasks, uid, setTaskStatus } = useApp()
@@ -28,7 +29,7 @@ export default function Tasks() {
   const [showFilters, setShowFilters] = useState(false)
   const [editing, setEditing] = useState<WorkTask | 'new' | null>(null)
 
-  if (tasks === null) return <Loading label="Loading tasks…" />
+  if (tasks === null) return <Loading label={t('Loading tasks…')} />
 
   const today = todayIso()
   const firstDay = localFirstDay()
@@ -44,54 +45,54 @@ export default function Tasks() {
   return (
     <div className="page narrow">
       <header className="topbar">
-        <button className="icon-btn" onClick={() => nav(-1)} aria-label="Back"><ArrowLeft size={22} /></button>
-        <h1>Tasks</h1>
-        {canWrite && <button className="btn sm" onClick={() => setEditing('new')}><Plus size={16} />New task</button>}
+        <button className="icon-btn" onClick={() => nav(-1)} aria-label={t('Back')}><ArrowLeft size={22} /></button>
+        <h1>{t('Tasks')}</h1>
+        {canWrite && <button className="btn sm" onClick={() => setEditing('new')}><Plus size={16} />{t('New task')}</button>}
       </header>
 
       <div className="stat-row">
-        <Stat label="Open" value={c.open} tone="primary" on={isOn('open', 'any')} onClick={() => set({ status: 'open', due: 'any', from: null, to: null })} />
-        <Stat label="Due today" value={c.dueToday} tone="warn" on={isOn('open', 'today')} onClick={() => set({ status: 'open', due: 'today', from: null, to: null })} />
-        <Stat label="Overdue" value={c.overdue} tone="expense" on={filter.due === 'overdue'} onClick={() => set({ status: 'open', due: 'overdue', from: null, to: null })} />
-        <Stat label="Done this week" value={c.doneThisWeek} tone="income" on={isOn('done', 'any')} onClick={() => set({ status: 'done', due: 'any', from: null, to: null })} />
+        <Stat label={t('Open')} value={c.open} tone="primary" on={isOn('open', 'any')} onClick={() => set({ status: 'open', due: 'any', from: null, to: null })} />
+        <Stat label={t('Due today')} value={c.dueToday} tone="warn" on={isOn('open', 'today')} onClick={() => set({ status: 'open', due: 'today', from: null, to: null })} />
+        <Stat label={t('Overdue')} value={c.overdue} tone="expense" on={filter.due === 'overdue'} onClick={() => set({ status: 'open', due: 'overdue', from: null, to: null })} />
+        <Stat label={t('Done this week')} value={c.doneThisWeek} tone="income" on={isOn('done', 'any')} onClick={() => set({ status: 'done', due: 'any', from: null, to: null })} />
       </div>
 
       <div className="hstack">
         <div className="grow" style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
-          <Search size={18} style={{ position: 'absolute', left: 14 }} className="muted" />
-          <input className="input" style={{ paddingLeft: 42 }} value={filter.query} onChange={(e) => set({ query: e.target.value })}
-            placeholder="Search tasks, notes, people…" aria-label="Search tasks" />
+          <Search size={18} style={{ position: 'absolute', insetInlineStart: 14 }} className="muted" />
+          <input className="input" style={{ paddingInlineStart: 42 }} value={filter.query} onChange={(e) => set({ query: e.target.value })}
+            placeholder={t('Search tasks, notes, people…')} aria-label={t('Search tasks')} />
         </div>
         <button className={`filter-btn${active ? ' on' : ''}`} onClick={() => setShowFilters(true)}
-          aria-label={active ? `Filters, ${active} on` : 'Filters'} aria-haspopup="dialog">
+          aria-label={active ? t('Filters, {0} on', active) : t('Filters')} aria-haspopup="dialog">
           <SlidersHorizontal size={20} />
-          {active > 0 && <span className="count" aria-hidden>{active}</span>}
+          {active > 0 && <span className="count" aria-hidden>{localDigits(active)}</span>}
         </button>
       </div>
 
       {active > 0 && (
         <div className="chips">
-          {filter.status !== 'open' && <ActiveChip label={STATUS_FILTERS.find((s) => s.key === filter.status)!.label} onRemove={() => set({ status: 'open' })} />}
+          {filter.status !== 'open' && <ActiveChip label={t(STATUS_FILTERS.find((s) => s.key === filter.status)!.label)} onRemove={() => set({ status: 'open' })} />}
           {filter.due !== 'any' && <ActiveChip label={filterDueLabel(filter)} onRemove={() => set({ due: 'any', from: null, to: null })} />}
           {filter.assignee !== null && <ActiveChip label={assigneeLabel(b, filter.assignee, uid)} onRemove={() => set({ assignee: null })} />}
-          <button className="btn text sm" onClick={() => setFilter({ ...DEFAULT_FILTER, query: filter.query })}>Clear all</button>
+          <button className="btn text sm" onClick={() => setFilter({ ...DEFAULT_FILTER, query: filter.query })}>{t('Clear all')}</button>
         </div>
       )}
 
       {shown.length === 0 ? (
         <div className="card">
           {tasks.length === 0
-            ? <Empty emoji="✅" title="No tasks yet" text={`Keep track of things to do for ${b.name}: who's doing what and by when. Everyone in the book sees the same list.`}>
-                {canWrite && <button className="btn" onClick={() => setEditing('new')}>Add a task</button>}
+            ? <Empty emoji="✅" title={t('No tasks yet')} text={t("Keep track of things to do for {0}: who's doing what and by when. Everyone in the book sees the same list.", b.name)}>
+                {canWrite && <button className="btn" onClick={() => setEditing('new')}>{t('Add a task')}</button>}
               </Empty>
-            : <Empty emoji="🔍" title="Nothing here" text={active === 0 && !filter.query.trim() ? 'All done. Nice work!' : 'No tasks match these filters.'} />}
+            : <Empty emoji="🔍" title={t('Nothing here')} text={active === 0 && !filter.query.trim() ? t('All done. Nice work!') : t('No tasks match these filters.')} />}
         </div>
       ) : (
         <>
-          {logged > 0 && <span className="hint" style={{ margin: '0 4px' }}>{shown.length} task{shown.length === 1 ? '' : 's'} · {formatMinutes(logged)} logged</span>}
+          {logged > 0 && <span className="hint" style={{ margin: '0 4px' }}>{tn('{0} task', '{0} tasks', shown.length)} · {t('{0} logged', formatMinutes(logged))}</span>}
           {grouped(shown, today, firstDay).map(([s, list]) => (
             <section key={s} className="stack" style={{ gap: 6 }}>
-              <h2 className={`task-head${s === 'overdue' ? ' late' : ''}`}>{SECTION_LABEL[s]} <span>{list.length}</span></h2>
+              <h2 className={`task-head${s === 'overdue' ? ' late' : ''}`}>{t(SECTION_LABEL[s])} <span>{localDigits(list.length)}</span></h2>
               <div className="card tight">
                 {list.map((t) => (
                   <TaskRow key={t.id} t={t} b={b} today={today} canToggle={canSetTaskStatus(b, uid, t)}
@@ -115,34 +116,34 @@ export default function Tasks() {
 function Stat({ label, value, tone, on, onClick }: { label: string; value: number; tone: string; on: boolean; onClick: () => void }) {
   return (
     <button className={`stat ${tone}${on ? ' on' : ''}`} onClick={onClick} aria-pressed={on}>
-      <b>{value}</b><span>{label}</span>
+      <b>{localDigits(value)}</b><span>{label}</span>
     </button>
   )
 }
 
 function ActiveChip({ label, onRemove }: { label: string; onRemove: () => void }) {
-  return <button className="chip on removable" onClick={onRemove} aria-label={`Remove filter: ${label}`}>{label}<X size={14} /></button>
+  return <button className="chip on removable" onClick={onRemove} aria-label={t('Remove filter: {0}', label)}>{label}<X size={14} /></button>
 }
 
-function TaskRow({ t, b, today, canToggle, onToggle, onOpen }: {
+function TaskRow({ t: task, b, today, canToggle, onToggle, onOpen }: {
   t: WorkTask; b: Book; today: string; canToggle: boolean; onToggle: () => void; onOpen: () => void
 }) {
-  const late = isOverdue(t, today)
+  const late = isOverdue(task, today)
   return (
-    <div className={`row static task-row${isDone(t) ? ' done' : ''}`}>
-      <input type="checkbox" className="check" checked={isDone(t)} disabled={!canToggle} onChange={onToggle}
-        aria-label={isDone(t) ? `Reopen ${t.title}` : `Mark ${t.title} done`} />
+    <div className={`row static task-row${isDone(task) ? ' done' : ''}`}>
+      <input type="checkbox" className="check" checked={isDone(task)} disabled={!canToggle} onChange={onToggle}
+        aria-label={isDone(task) ? t('Reopen {0}', task.title) : t('Mark {0} done', task.title)} />
       <button className="grow task-open" onClick={onOpen}>
-        <span className="title" style={{ display: 'block' }}>{t.title}</span>
+        <span className="title" style={{ display: 'block' }}>{task.title}</span>
         <span className="meta">
-          <span className={`prio ${t.priority}`}><i />{TASK_PRIORITIES.find((p) => p.key === t.priority)!.label}</span>
-          {t.dueDate && <span className={late ? 'expense-text' : ''} style={late ? { fontWeight: 700 } : undefined}>{dueLabel(t.dueDate, today, isDone(t))}</span>}
-          {t.minutesSpent && <span aria-label={`Time spent ${formatMinutes(t.minutesSpent)}`}><Clock size={12} />{formatMinutes(t.minutesSpent)}</span>}
-          {t.status === 'doing' && <span className="badge doing">In progress</span>}
+          <span className={`prio ${task.priority}`}><i />{t(TASK_PRIORITIES.find((p) => p.key === task.priority)!.label)}</span>
+          {task.dueDate && <span className={late ? 'expense-text' : ''} style={late ? { fontWeight: 700 } : undefined}>{dueLabel(task.dueDate, today, isDone(task))}</span>}
+          {task.minutesSpent && <span aria-label={t('Time spent {0}', formatMinutes(task.minutesSpent))}><Clock size={12} />{formatMinutes(task.minutesSpent)}</span>}
+          {task.status === 'doing' && <span className="badge doing">{t('In progress')}</span>}
         </span>
-        {t.notes && <span className="sub" style={{ display: 'block' }}>{plainNotes(t.notes)}</span>}
+        {task.notes && <span className="sub" style={{ display: 'block' }}>{plainNotes(task.notes)}</span>}
       </button>
-      {t.assignee && <span title={`Assigned to ${memberName(b, t.assignee)}`}><Avatar small name={memberName(b, t.assignee)} id={t.assignee} photo={b.members[t.assignee]?.photoUrl} /></span>}
+      {task.assignee && <span title={t('Assigned to {0}', memberName(b, task.assignee))}><Avatar small name={memberName(b, task.assignee)} id={task.assignee} photo={b.members[task.assignee]?.photoUrl} /></span>}
     </div>
   )
 }
@@ -158,44 +159,44 @@ function FilterSheet({ b, me, current, countFor, onApply, onClose }: {
   const others = b.memberIds.filter((id) => id !== me)
 
   return (
-    <Sheet title="Filter tasks" onClose={onClose}>
-      <div className="field"><span>Status</span>
+    <Sheet title={t('Filter tasks')} onClose={onClose}>
+      <div className="field"><span>{t('Status')}</span>
         <div className="chips">{STATUS_FILTERS.map((s) =>
-          <button key={s.key} type="button" className={`chip${draft.status === s.key ? ' on' : ''}`} aria-pressed={draft.status === s.key} onClick={() => set({ status: s.key })}>{s.label}</button>)}
+          <button key={s.key} type="button" className={`chip${draft.status === s.key ? ' on' : ''}`} aria-pressed={draft.status === s.key} onClick={() => set({ status: s.key })}>{t(s.label)}</button>)}
         </div>
       </div>
-      <div className="field"><span>Due date</span>
+      <div className="field"><span>{t('Due date')}</span>
         <div className="chips">{DUE_FILTERS.filter((d) => d.key !== 'range').map((d) =>
           <button key={d.key} type="button" className={`chip${draft.due === d.key ? ' on' : ''}`} aria-pressed={draft.due === d.key}
-            onClick={() => set({ due: d.key, from: null, to: null })}>{d.label}</button>)}
+            onClick={() => set({ due: d.key, from: null, to: null })}>{t(d.label)}</button>)}
           <button type="button" className={`chip${draft.due === 'range' ? ' on' : ''}`} aria-pressed={draft.due === 'range'}
             onClick={() => set({ due: 'range', from: draft.from ?? todayIso(), to: draft.to ?? addDays(todayIso(), 6) })}>
-            <CalendarDays size={14} />Pick dates…
+            <CalendarDays size={14} />{t('Pick dates…')}
           </button>
         </div>
         {draft.due === 'range' && (
           <div className="hstack" style={{ gap: 10, marginTop: 6 }}>
-            <label className="field grow"><span>From</span>
+            <label className="field grow"><span>{t('From')}</span>
               <input className="input" type="date" value={draft.from ?? ''} max={draft.to ?? undefined}
                 onChange={(e) => set({ from: e.target.value || null })} /></label>
-            <label className="field grow"><span>To</span>
+            <label className="field grow"><span>{t('To')}</span>
               <input className="input" type="date" value={draft.to ?? ''} min={draft.from ?? undefined}
                 onChange={(e) => set({ to: e.target.value || null })} /></label>
           </div>
         )}
       </div>
       {b.memberIds.length > 1 && (
-        <div className="field"><span>Assigned to</span>
+        <div className="field"><span>{t('Assigned to')}</span>
           <div className="chips">
-            {([[null, 'Anyone'], ...(me ? [[me, 'Me']] : []), ...others.map((id) => [id, memberName(b, id).split(' ')[0]]), [UNASSIGNED, 'Unassigned']] as [string | null, string][]).map(([id, label]) =>
+            {([[null, t('Anyone')], ...(me ? [[me, t('Me')]] : []), ...others.map((id) => [id, memberName(b, id).split(' ')[0]]), [UNASSIGNED, t('Unassigned')]] as [string | null, string][]).map(([id, label]) =>
               <button key={id ?? 'any'} type="button" className={`chip${draft.assignee === id ? ' on' : ''}`} aria-pressed={draft.assignee === id}
                 onClick={() => set({ assignee: id })}>{label}</button>)}
           </div>
         </div>
       )}
       <div className="sheet-actions">
-        <button className="btn outline" onClick={() => setDraft({ ...DEFAULT_FILTER, query: draft.query })}>Reset</button>
-        <button className="btn grow" onClick={() => { onApply(draft); onClose() }}>{n === 1 ? 'Show 1 task' : `Show ${n} tasks`}</button>
+        <button className="btn outline" onClick={() => setDraft({ ...DEFAULT_FILTER, query: draft.query })}>{t('Reset')}</button>
+        <button className="btn grow" onClick={() => { onApply(draft); onClose() }}>{tn('Show {0} task', 'Show {0} tasks', n)}</button>
       </div>
     </Sheet>
   )
@@ -227,7 +228,7 @@ function TaskEditor({ initial, defaultDue, onClose }: { initial: WorkTask | null
     setHours(t >= 60 ? String(Math.floor(t / 60)) : '')
     setMins(t % 60 ? String(t % 60) : '')
   }
-  const quick: [string | null, string][] = [[null, 'No date'], [today, 'Today'], [addDays(today, 1), 'Tomorrow'], [addDays(today, 7), 'In a week']]
+  const quick: [string | null, string][] = [[null, t('No date')], [today, t('Today')], [addDays(today, 1), t('Tomorrow')], [addDays(today, 7), t('In a week')]]
   const custom = due !== null && !quick.some(([d]) => d === due)
 
   const submit = () => {
@@ -241,70 +242,70 @@ function TaskEditor({ initial, defaultDue, onClose }: { initial: WorkTask | null
   }
 
   return (
-    <Sheet title={!initial ? 'New task' : canEdit ? 'Edit task' : 'Task'}
-      subtitle={initial ? `Added by ${initial.createdByName || memberName(b, initial.createdBy)}` : undefined} onClose={onClose}>
+    <Sheet title={!initial ? t('New task') : canEdit ? t('Edit task') : t('Task')}
+      subtitle={initial ? t('Added by {0}', initial.createdByName || memberName(b, initial.createdBy)) : undefined} onClose={onClose}>
       <form className="stack" style={{ gap: 14 }} onSubmit={(e) => { e.preventDefault(); submit() }}>
         <fieldset disabled={!canEdit} className="stack" style={{ gap: 14, border: 0, padding: 0, margin: 0 }}>
-          <label className="field"><span>What needs doing?</span>
+          <label className="field"><span>{t('What needs doing?')}</span>
             <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200} /></label>
-          <div className="field"><span>Notes (optional)</span>
+          <div className="field"><span>{t('Notes (optional)')}</span>
             {canEdit
-              ? <NotesEditor value={notes} onChange={setNotes} maxLength={NOTES_MAX} label="Notes" />
-              : notes ? <NotesView md={notes} className="card flat" /> : <span className="hint">No notes</span>}
-            {notes.length > NOTES_MAX && <span className="error-text">Notes are too long: {notes.length - NOTES_MAX} characters over. Formatting counts too.</span>}
+              ? <NotesEditor value={notes} onChange={setNotes} maxLength={NOTES_MAX} label={t('Notes')} />
+              : notes ? <NotesView md={notes} className="card flat" /> : <span className="hint">{t('No notes')}</span>}
+            {notes.length > NOTES_MAX && <span className="error-text">{t('Notes are too long: {0} characters over. Formatting counts too.', notes.length - NOTES_MAX)}</span>}
           </div>
 
-          <div className="field"><span>Status</span>
+          <div className="field"><span>{t('Status')}</span>
             <div className="chips">{TASK_STATUSES.map((s) =>
-              <button key={s.key} type="button" className={`chip${status === s.key ? ' on' : ''}`} aria-pressed={status === s.key} onClick={() => setStatus(s.key)}>{s.label}</button>)}
+              <button key={s.key} type="button" className={`chip${status === s.key ? ' on' : ''}`} aria-pressed={status === s.key} onClick={() => setStatus(s.key)}>{t(s.label)}</button>)}
             </div>
           </div>
-          <div className="field"><span>Priority</span>
+          <div className="field"><span>{t('Priority')}</span>
             <div className="chips">{TASK_PRIORITIES.map((p) =>
               <button key={p.key} type="button" className={`chip${priority === p.key ? ' on' : ''}`} aria-pressed={priority === p.key} onClick={() => setPriority(p.key)}>
-                <span className={`prio ${p.key}`}><i /></span>{p.label}
+                <span className={`prio ${p.key}`}><i /></span>{t(p.label)}
               </button>)}
             </div>
           </div>
-          <div className="field"><span>Due</span>
+          <div className="field"><span>{t('Due')}</span>
             <div className="chips">
               {quick.map(([d, l]) => <button key={l} type="button" className={`chip${due === d ? ' on' : ''}`} aria-pressed={due === d} onClick={() => setDue(d)}>{l}</button>)}
               <label className={`chip${custom ? ' on' : ''}`} style={{ position: 'relative' }}>
-                <CalendarDays size={14} />{custom ? fullLabel(due!) : 'Pick a date'}
-                <input type="date" aria-label="Pick a due date" value={due ?? ''} onChange={(e) => setDue(e.target.value || null)}
+                <CalendarDays size={14} />{custom ? fullLabel(due!) : t('Pick a date')}
+                <input type="date" aria-label={t('Pick a due date')} value={due ?? ''} onChange={(e) => setDue(e.target.value || null)}
                   style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }} />
               </label>
             </div>
           </div>
 
-          <div className="field"><span>Time spent (optional)</span>
+          <div className="field"><span>{t('Time spent (optional)')}</span>
             <div className="hstack" style={{ gap: 10 }}>
               <label className="unit-input grow">
-                <input className="input" inputMode="numeric" placeholder="0" aria-label="Hours spent" aria-invalid={!timeOk}
-                  value={hours} onChange={(e) => setHours(e.target.value.replace(/\D/g, '').slice(0, 4))} />
-                <span aria-hidden>hours</span></label>
+                <input className="input" inputMode="numeric" placeholder="0" aria-label={t('Hours spent')} aria-invalid={!timeOk}
+                  value={hours} onChange={(e) => setHours(asciiDigits(e.target.value).replace(/\D/g, '').slice(0, 4))} />
+                <span aria-hidden>{t('hours')}</span></label>
               <label className="unit-input grow">
-                <input className="input" inputMode="numeric" placeholder="0" aria-label="Minutes spent" aria-invalid={!timeOk}
-                  value={mins} onChange={(e) => setMins(e.target.value.replace(/\D/g, '').slice(0, 4))} />
-                <span aria-hidden>min</span></label>
+                <input className="input" inputMode="numeric" placeholder="0" aria-label={t('Minutes spent')} aria-invalid={!timeOk}
+                  value={mins} onChange={(e) => setMins(asciiDigits(e.target.value).replace(/\D/g, '').slice(0, 4))} />
+                <span aria-hidden>{t('min')}</span></label>
             </div>
             {canEdit && (
               <div className="chips" style={{ marginTop: 4 }}>
-                {([[15, '+15m'], [30, '+30m'], [60, '+1h']] as [number, string][]).map(([add, l]) =>
+                {([[15, `+${formatMinutes(15)}`], [30, `+${formatMinutes(30)}`], [60, `+${formatMinutes(60)}`]] as [number, string][]).map(([add, l]) =>
                   <button key={l} type="button" className="chip" onClick={() => setSpent((spent ?? 0) + add)}>{l}</button>)}
-                {(hours || mins) && <button type="button" className="chip" onClick={() => { setHours(''); setMins('') }}>Clear</button>}
+                {(hours || mins) && <button type="button" className="chip" onClick={() => { setHours(''); setMins('') }}>{t('Clear')}</button>}
               </div>
             )}
-            {!timeOk && <span className="error-text">Up to {MAX_TASK_MINUTES / 60} hours</span>}
+            {!timeOk && <span className="error-text">{t('Up to {0} hours', MAX_TASK_MINUTES / 60)}</span>}
           </div>
 
           {(b.memberIds.length > 1 || assignee) && (
-            <div className="field"><span>Assigned to</span>
+            <div className="field"><span>{t('Assigned to')}</span>
               <div className="chips">
-                <button type="button" className={`chip${assignee === null ? ' on' : ''}`} aria-pressed={assignee === null} onClick={() => setAssignee(null)}>Nobody</button>
+                <button type="button" className={`chip${assignee === null ? ' on' : ''}`} aria-pressed={assignee === null} onClick={() => setAssignee(null)}>{t('Nobody')}</button>
                 {b.memberIds.map((id) => (
                   <button key={id} type="button" className={`chip${assignee === id ? ' on' : ''}`} aria-pressed={assignee === id} onClick={() => setAssignee(id)}>
-                    <Avatar small name={memberName(b, id)} id={id} photo={b.members[id]?.photoUrl} />{id === uid ? 'Me' : memberName(b, id)}
+                    <Avatar small name={memberName(b, id)} id={id} photo={b.members[id]?.photoUrl} />{id === uid ? t('Me') : memberName(b, id)}
                   </button>
                 ))}
               </div>
@@ -312,11 +313,11 @@ function TaskEditor({ initial, defaultDue, onClose }: { initial: WorkTask | null
           )}
         </fieldset>
 
-        {canEdit && <button className="btn block" type="submit" disabled={!title.trim() || !timeOk || !notesOk}>{initial ? 'Save' : 'Add task'}</button>}
-        {initial && canDeleteTask(b, uid, initial) && <button type="button" className="btn danger text" onClick={() => setConfirm(true)}>Delete</button>}
+        {canEdit && <button className="btn block" type="submit" disabled={!title.trim() || !timeOk || !notesOk}>{initial ? t('Save') : t('Add task')}</button>}
+        {initial && canDeleteTask(b, uid, initial) && <button type="button" className="btn danger text" onClick={() => setConfirm(true)}>{t('Delete')}</button>}
       </form>
-      {confirm && initial && <Confirm title="Delete task?" text={`It will be removed for everyone in ${b.name}. You can undo right after.`}
-        confirm="Delete" danger onConfirm={() => { deleteTask(initial); onClose() }} onClose={() => setConfirm(false)} />}
+      {confirm && initial && <Confirm title={t('Delete task?')} text={t('It will be removed for everyone in {0}. You can undo right after.', b.name)}
+        confirm={t('Delete')} danger onConfirm={() => { deleteTask(initial); onClose() }} onClose={() => setConfirm(false)} />}
     </Sheet>
   )
 }

@@ -2,6 +2,7 @@ import { Mic, Square } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { listen, speechSupported } from '../../data/speech'
 import { useApp } from '../../state/app'
+import { t } from '../../core/i18n'
 
 /**
  * A microphone button that turns one spoken sentence into text. Renders nothing in browsers without
@@ -35,7 +36,7 @@ export function VoiceButton({ onText, onInterim, disabled }: {
 
   return (
     <button type="button" className={`icon-btn mic${listening ? ' on' : ''}`} onClick={toggle} disabled={disabled}
-      aria-label={listening ? 'Stop listening' : 'Speak'} aria-pressed={listening}>
+      aria-label={listening ? t('Stop listening') : t('Speak')} aria-pressed={listening}>
       {listening ? <Square size={16} fill="currentColor" /> : <Mic size={20} />}
     </button>
   )

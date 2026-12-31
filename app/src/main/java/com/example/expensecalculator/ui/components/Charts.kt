@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 data class ChartSlice(val value: Float, val color: Color)
@@ -148,7 +149,9 @@ fun DailySpark(values: List<Double>, color: Color, modifier: Modifier = Modifier
         val slot = size.width / n
         val w = (slot * 0.6f).coerceAtLeast(2f)
         values.forEachIndexed { i, v ->
-            val x = i * slot + (slot - w) / 2
+            // The first day is on the right in right-to-left languages.
+            val slotX = (if (layoutDirection == LayoutDirection.Rtl) n - 1 - i else i) * slot
+            val x = slotX + (slot - w) / 2
             drawRoundRect(track, Offset(x, 0f), Size(w, size.height), CornerRadius(w / 2))
             val h = (v / max).toFloat() * size.height
             if (h > 0) drawRoundRect(color, Offset(x, size.height - h), Size(w, h), CornerRadius(w / 2))

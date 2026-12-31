@@ -1,10 +1,11 @@
 // Mirrors app/.../data/Models.kt: the same Firestore documents, parsed the same way.
-import { DEFAULT_CATEGORIES, OTHER, parseCategory, type Category } from './categories'
+import { DEFAULT_CATEGORIES, OTHER, categoryName, parseCategory, type Category } from './categories'
 import { addDays, addMonthsToDate, isoOf, todayIso } from './dates'
 import {
   DEFAULT_ACCESS, EXPENSE_PERMS, INCOME_PERMS, LEGACY_ACCESS, accessOf as roleAccess, emailKey, hasPerm,
   parseAccess, type Access, type Permission,
 } from './roles'
+import { t } from './i18n'
 
 export type TxType = 'expense' | 'income' | 'settlement'
 export type SplitType = 'equal' | 'exact' | 'shares'
@@ -109,14 +110,14 @@ const frequency = (v: unknown): Frequency => (FREQUENCIES.some((f) => f.key === 
 export function parseBook(id: string, d: Record<string, unknown>): Book {
   return {
     id,
-    name: str(d.name, 'Untitled'),
+    name: str(d.name, t('Untitled')),
     emoji: str(d.emoji, '💰'),
     currency: str(d.currency, 'USD'),
     ownerId: str(d.ownerId),
     memberIds: strList(d.memberIds),
     members: Object.fromEntries(Object.entries(obj(d.members)).map(([uid, m]) => {
       const mm = obj(m)
-      return [uid, { uid, name: str(mm.name, 'Member'), email: str(mm.email), photoUrl: typeof mm.photoUrl === 'string' ? mm.photoUrl : null }]
+      return [uid, { uid, name: str(mm.name, t('Member')), email: str(mm.email), photoUrl: typeof mm.photoUrl === 'string' ? mm.photoUrl : null }]
     })),
     invitedEmails: strList(d.invitedEmails),
     inviteCode: str(d.inviteCode),
@@ -200,7 +201,7 @@ export const canAddAnything = (b: Book, uid: string | null | undefined) =>
   canAdd(b, uid, 'expense') || canAdd(b, uid, 'income')
 
 export const memberName = (b: Book, id: string | null | undefined) =>
-  (id && (b.members[id]?.name ?? b.guests[id])) || 'Someone'
+  (id && (b.members[id]?.name ?? b.guests[id])) || t('Someone')
 
 /** Members first (in join order), then guests. */
 export function people(b: Book): Person[] {
@@ -217,7 +218,9 @@ export const categories = (b: Book) => [...DEFAULT_CATEGORIES, ...b.customCatego
 export const category = (b: Book, id: string | null | undefined): Category =>
   categories(b).find((c) => c.id === id) ?? OTHER
 
-export const txLabel = (b: Book, tx: Transaction) => tx.title || category(b, tx.categoryId).name
+export const txLabel = (b: Book, tx: Transaction) => tx.type === 'settlement'
+  ? t('{0} paid {1}', memberName(b, tx.paidBy), memberName(b, settledTo(tx)))
+  : tx.title || categoryName(category(b, tx.categoryId))
 
 export const sortTxs = (list: Transaction[]) =>
   list.sort((a, b) => (a.date === b.date ? b.createdAtMillis - a.createdAtMillis : a.date < b.date ? 1 : -1))

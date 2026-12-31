@@ -58,6 +58,9 @@ android {
     buildFeatures {
         compose = true
     }
+    // The translations are shared with the web app. As Java resources they work in unit tests too.
+    sourceSets["main"].resources.srcDir("../i18n")
+    packaging { resources.excludes += "/README.md" }
 }
 
 dependencies {

@@ -82,6 +82,8 @@ import com.example.expensecalculator.ui.theme.LocalHeroGradient
 import com.example.expensecalculator.util.CURRENCIES
 import com.example.expensecalculator.util.currencySymbol
 import com.example.expensecalculator.util.defaultCurrencyCode
+import com.example.expensecalculator.util.tr
+import com.example.expensecalculator.util.trn
 
 val BOOK_EMOJIS = listOf(
     "💰", "🏠", "👨‍👩‍👧", "❤️", "✈️", "🛒", "🎓", "💼", "🚗", "🎉", "🐾", "📒",
@@ -104,17 +106,17 @@ fun BookSwitcherSheet(
     onAcceptInvite: (Book) -> Unit = {},
 ) {
     AppSheet(
-        title = "Your books",
-        subtitle = "Each book is a shared sheet that syncs for everyone in it.",
+        title = tr("Your books"),
+        subtitle = tr("Each book is a shared sheet that syncs for everyone in it."),
         onDismiss = onDismiss,
     ) { close ->
         if (invites.isNotEmpty()) {
-            SheetLabel("Invitations")
+            SheetLabel(tr("Invitations"))
             invites.forEach { inv ->
                 InviteRow(inv) { onAcceptInvite(inv); close() }
                 Spacer(Modifier.height(8.dp))
             }
-            SheetLabel("Books")
+            SheetLabel(tr("Books"))
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             books.forEach { b ->
@@ -127,13 +129,13 @@ fun BookSwitcherSheet(
                 onClick = { close(); onCreate() },
                 modifier = Modifier.weight(1f).height(52.dp), shape = MaterialTheme.shapes.medium,
             ) {
-                Icon(Icons.Filled.Add, null); Spacer(Modifier.width(8.dp)); Text("New book")
+                Icon(Icons.Filled.Add, null); Spacer(Modifier.width(8.dp)); Text(tr("New book"))
             }
             OutlinedButton(
                 onClick = { close(); onJoin() },
                 modifier = Modifier.weight(1f).height(52.dp), shape = MaterialTheme.shapes.medium,
             ) {
-                Icon(Icons.Filled.GroupAdd, null); Spacer(Modifier.width(8.dp)); Text("Join")
+                Icon(Icons.Filled.GroupAdd, null); Spacer(Modifier.width(8.dp)); Text(tr("Join"))
             }
         }
     }
@@ -188,7 +190,7 @@ private fun BookRow(book: Book, selected: Boolean, myUid: String?, onClick: () -
             Column(horizontalAlignment = Alignment.End) {
                 Pill("${currencySymbol(book.currency)} ${book.currency}")
                 Spacer(Modifier.height(6.dp))
-                if (selected) Icon(Icons.Filled.CheckCircle, "Current book", tint = cs.primary)
+                if (selected) Icon(Icons.Filled.CheckCircle, tr("Current book"), tint = cs.primary)
                 else Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = cs.onSurfaceVariant)
             }
         }
@@ -211,9 +213,9 @@ private fun MemberStack(book: Book) {
 private fun membersLabel(book: Book, myUid: String?): String {
     val others = book.memberIds.filter { it != myUid }.map { book.memberName(it).substringBefore(' ') }
     return when {
-        others.isEmpty() -> "Only you"
-        others.size == 1 -> "You & ${others[0]}"
-        else -> "You & ${others.size} others"
+        others.isEmpty() -> tr("Only you")
+        others.size == 1 -> tr("You & {0}", others[0])
+        else -> trn("You & {0} other", "You & {0} others", others.size)
     }
 }
 
@@ -243,11 +245,11 @@ private fun InviteRow(book: Book, onJoin: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text("${book.emoji} ${book.name}", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                "From ${book.members[book.ownerId]?.name ?: "someone"}",
+                tr("From {0}", book.members[book.ownerId]?.name ?: tr("Someone")),
                 style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant,
             )
         }
-        Button(onClick = onJoin, contentPadding = PaddingValues(horizontal = 18.dp)) { Text("Join") }
+        Button(onClick = onJoin, contentPadding = PaddingValues(horizontal = 18.dp)) { Text(tr("Join")) }
     }
 }
 
@@ -260,7 +262,7 @@ fun BookEditorDialog(
     initialName: String = "",
     initialEmoji: String = BOOK_EMOJIS.first(),
     initialCurrency: String = defaultCurrencyCode(),
-    confirmLabel: String = "Create",
+    confirmLabel: String = tr("Create"),
     initialSplit: Boolean = false,
     showType: Boolean = false,
     /** Lets the creator invite people (with roles) right away. */
@@ -276,9 +278,9 @@ fun BookEditorDialog(
     var editingRole by remember { mutableStateOf<Int?>(null) }
     editingRole?.let { i ->
         RoleSheet(
-            if (i < 0) "Role for the invite" else "Role for ${invites[i].first}",
-            "Choose what they can do once they join. You can change it later.",
-            if (i < 0) inviteAccess else invites[i].second, "Invite",
+            if (i < 0) tr("Role for the invite") else tr("Role for {0}", invites[i].first),
+            tr("Choose what they can do once they join. You can change it later."),
+            if (i < 0) inviteAccess else invites[i].second, RoleAction.INVITE,
             onConfirm = { a -> if (i < 0) inviteAccess = a else invites[i] = invites[i].first to a },
             onDismiss = { editingRole = null },
         )
@@ -302,7 +304,7 @@ fun BookEditorDialog(
                 Spacer(Modifier.width(14.dp))
                 Column {
                     Text(
-                        name.ifBlank { "My Expenses" }, color = Color.White,
+                        name.ifBlank { tr("My Expenses") }, color = Color.White,
                         style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                     Text(
@@ -314,14 +316,14 @@ fun BookEditorDialog(
         }
 
         if (showType) {
-            SheetLabel("What's this book for?")
+            SheetLabel(tr("What's this book for?"))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 TypeCard(
-                    "🏠", "Everyday", "One shared budget. Track spending together.",
+                    "🏠", tr("Everyday"), tr("One shared budget. Track spending together."),
                     selected = !split, modifier = Modifier.weight(1f),
                 ) { split = false }
                 TypeCard(
-                    "✈️", "Split expenses", "Trips, roommates, friends. See who owes whom.",
+                    "✈️", tr("Split expenses"), tr("Trips, roommates, friends. See who owes whom."),
                     selected = split, modifier = Modifier.weight(1f),
                 ) {
                     split = true
@@ -330,14 +332,14 @@ fun BookEditorDialog(
             }
         }
 
-        SheetLabel("Name")
+        SheetLabel(tr("Name"))
         OutlinedTextField(
-            name, { name = it }, placeholder = { Text(if (split) "Sylhet trip, Flatmates…" else "Family, Home…") }, singleLine = true,
+            name, { name = it }, placeholder = { Text(if (split) tr("Sylhet trip, Flatmates…") else tr("Family, Home…")) }, singleLine = true,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
             modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
         )
 
-        SheetLabel("Icon")
+        SheetLabel(tr("Icon"))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -356,7 +358,7 @@ fun BookEditorDialog(
             }
         }
 
-        SheetLabel("Currency")
+        SheetLabel(tr("Currency"))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(CURRENCIES) { c ->
                 val sel = c.code == currency
@@ -374,7 +376,7 @@ fun BookEditorDialog(
         }
 
         if (showInvites) {
-            SheetLabel("Invite people (optional)")
+            SheetLabel(tr("Invite people (optional)"))
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(cs.surface)
                     .border(1.dp, cs.outlineVariant.copy(alpha = 0.6f), RoundedCornerShape(20.dp)).padding(12.dp),
@@ -391,10 +393,10 @@ fun BookEditorDialog(
                     modifier = Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
                 )
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("as ", style = MaterialTheme.typography.bodyMedium)
+                    Text(tr("Invite as"), style = MaterialTheme.typography.bodyMedium)
                     RoleChip(inviteAccess.role) { editingRole = -1 }
                     Spacer(Modifier.weight(1f))
-                    FilledTonalButton(onClick = ::add, enabled = valid) { Icon(Icons.Filled.Add, null); Spacer(Modifier.width(4.dp)); Text("Add") }
+                    FilledTonalButton(onClick = ::add, enabled = valid) { Icon(Icons.Filled.Add, null); Spacer(Modifier.width(4.dp)); Text(tr("Add")) }
                 }
                 invites.forEachIndexed { idx, (e, a) ->
                     Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -403,12 +405,12 @@ fun BookEditorDialog(
                         Text(e, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                         RoleChip(a.role) { editingRole = idx }
                         IconButton(onClick = { invites.removeAt(idx) }, modifier = Modifier.size(36.dp)) {
-                            Icon(Icons.Filled.Close, "Remove", Modifier.size(18.dp))
+                            Icon(Icons.Filled.Close, tr("Remove"), Modifier.size(18.dp))
                         }
                     }
                 }
                 Text(
-                    "They'll see the invite when they sign in with that email. You can also share an invite code later.",
+                    tr("They'll see the invite when they sign in with that email. You can also share an invite code later."),
                     style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp),
                 )
             }
@@ -419,7 +421,7 @@ fun BookEditorDialog(
             onClick = {
                 val pending = inviteEmail.lowercase().takeIf { android.util.Patterns.EMAIL_ADDRESS.matcher(it).matches() }
                     ?.let { listOf(it to inviteAccess) }.orEmpty()
-                onConfirm(name.trim().ifBlank { if (split) "Group trip" else "My Expenses" }, emoji, currency, split, invites.toList() + pending)
+                onConfirm(name.trim().ifBlank { if (split) tr("Group trip") else tr("My Expenses") }, emoji, currency, split, invites.toList() + pending)
                 close()
             },
             modifier = Modifier.fillMaxWidth().height(54.dp), shape = MaterialTheme.shapes.medium,
@@ -459,8 +461,8 @@ fun JoinBookDialog(onJoin: (String) -> Unit, onDismiss: () -> Unit) {
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     AppSheet(
-        title = "Join a shared book",
-        subtitle = "Enter the 6-character code from Share & members on your partner's phone.",
+        title = tr("Join a shared book"),
+        subtitle = tr("Enter the 6-character code from Share & members on your partner's phone."),
         onDismiss = onDismiss,
     ) { close ->
         Spacer(Modifier.height(12.dp))
@@ -505,7 +507,7 @@ fun JoinBookDialog(onJoin: (String) -> Unit, onDismiss: () -> Unit) {
             modifier = Modifier.fillMaxWidth().height(54.dp), shape = MaterialTheme.shapes.medium,
         ) {
             Icon(Icons.Filled.GroupAdd, null); Spacer(Modifier.width(8.dp))
-            Text("Join book", style = MaterialTheme.typography.titleMedium)
+            Text(tr("Join book"), style = MaterialTheme.typography.titleMedium)
         }
     }
 }
@@ -516,14 +518,14 @@ fun JoinBookDialog(onJoin: (String) -> Unit, onDismiss: () -> Unit) {
 fun InviteBanner(book: Book, onAccept: () -> Unit, onDecline: () -> Unit) {
     AppCard {
         Column {
-            Text("${book.emoji} You're invited to “${book.name}”", style = MaterialTheme.typography.titleSmall)
-            val owner = book.members[book.ownerId]?.name ?: "Someone"
-            Text("$owner wants to share expenses with you.", style = MaterialTheme.typography.bodySmall,
+            Text(book.emoji + " " + tr("You're invited to “{0}”", book.name), style = MaterialTheme.typography.titleSmall)
+            val owner = book.members[book.ownerId]?.name ?: tr("Someone")
+            Text(tr("{0} wants to share expenses with you.", owner), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.End) {
-                TextButton(onClick = onDecline) { Text("Decline") }
+                TextButton(onClick = onDecline) { Text(tr("Decline")) }
                 Spacer(Modifier.width(8.dp))
-                Button(onClick = onAccept) { Text("Join") }
+                Button(onClick = onAccept) { Text(tr("Join")) }
             }
         }
     }
