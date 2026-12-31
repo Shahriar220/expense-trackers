@@ -175,6 +175,17 @@ describe('with a scripted model', () => {
     const r = await ask(engine, 'can you put down shoes for 3,200 on 5 dec by card', [], context())
     expect(r.draft).toMatchObject({ amount: 3200, date: '2026-12-05', paymentMethod: 'Card', categoryId: 'shopping' })
   })
+  it('asks the model when the rules find no category, but keeps the typed amount and ignores an invented method', async () => {
+    const { engine } = scripted(say({ tool: 'draftEntry', args: { amount: 200, title: 'Plumber', category: 'Rent & Home', paymentMethod: 'Card' } }))
+    const r = await ask(engine, 'add 2000 for the plumber', [], context())
+    expect(r.draft).toMatchObject({ amount: 2000, categoryId: 'rent', paymentMethod: 'Cash' })
+    expect((await ask(scripted().engine, 'biggest grocery bill so far', [], context())).tool).toBe('findEntries')
+  })
+  it('keeps the day and bKash from a Bangla entry when the model drops them', async () => {
+    const { engine } = scripted(say({ tool: 'draftEntry', args: { amount: 80, title: 'রিকশা ভাড়া', category: 'Transport' } }))
+    const r = await ask(engine, 'গতকাল রিকশা ভাড়া ৮০ টাকা বিকাশ', [], context())
+    expect(r.draft).toMatchObject({ amount: 80, categoryId: 'transport', date: '2026-12-11', paymentMethod: 'Mobile banking' })
+  })
   it('understands other tool-call shapes', () => {
     for (const line of [
       '{"tool_call": ["balances"], "args": {}}',

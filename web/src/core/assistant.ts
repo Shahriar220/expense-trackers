@@ -2,7 +2,7 @@
 // (an entry like "lunch 350 bkash", or a common question) their answer is instant and exact. Everything
 // else goes to the model, which picks a tool; the app computes the answer and the model phrases it.
 // Without a model, or when it fails, the rules answer as best they can.
-import { hits, help, isHowTo, systemPrompt, toolResultMessage } from './assistantBriefing'
+import { entryMessage, hits, help, isHowTo, systemPrompt, toolResultMessage } from './assistantBriefing'
 import {
   GENERIC_CATEGORIES, TOOL_SPECS, canonicalName, runTool, type ToolArgs, type ToolContext, type ToolResult,
 } from './assistantTools'
@@ -51,7 +51,8 @@ export async function ask(engine: LlmEngine | null, question: string, history: T
 
 async function withModel(engine: LlmEngine, q: string, history: Turn[], ctx: ToolContext): Promise<AssistantReply | null> {
   const system = systemPrompt(ctx)
-  const turns: Turn[] = [...history.slice(-MAX_HISTORY), { fromUser: true, text: q }]
+  const isEntry = Q.parseEntry(q, ctx.book, ctx.myUid, ctx.today) !== null
+  const turns: Turn[] = [...history.slice(-MAX_HISTORY), { fromUser: true, text: isEntry ? entryMessage(q) : q }]
   let last: { tool: string; args: ToolArgs; result: ToolResult } | null = null
   const lastFacts = () => (last ? reply(last.result.text, { tool: last.tool, toolArgs: last.args }) : null)
   for (let step = 0; step < MAX_STEPS; step++) {
@@ -145,14 +146,16 @@ export function grounded(said: string, source: string): boolean {
 function correctDraft(d: DraftEntry, q: string, ctx: ToolContext): DraftEntry {
   const rules = Q.parseEntry(q, ctx.book, ctx.myUid, ctx.today)
   const said = Q.date(q, ctx.today)
+  // The rules know every English word for a day or a payment method, so their silence means none was given,
+  // and the form's defaults apply: models fill in one anyway. In other scripts the model may have read one.
+  const plain = !/[^\p{ASCII}৳]/u.test(q)
   const better = rules && rules.type === d.type && !GENERIC_CATEGORIES.has(rules.categoryId)
   return {
     ...d,
     // Models miscopy digits ("3,200" → 32000); typed digits are taken from the text. Words ("twelve hundred") stay the model's.
     amount: Q.amount(q) ?? d.amount,
-    date: said && said <= ctx.today ? said : d.date,
-    // "Other" is a model's shrug when no method was mentioned; the form's default is Cash.
-    paymentMethod: Q.paymentMethod(q) ?? (d.paymentMethod === 'Other' ? PAYMENT_METHODS[0] : d.paymentMethod),
+    date: said && said <= ctx.today ? said : plain ? ctx.today : d.date,
+    paymentMethod: Q.paymentMethod(q) ?? (plain || d.paymentMethod === 'Other' ? PAYMENT_METHODS[0] : d.paymentMethod),
     categoryId: GENERIC_CATEGORIES.has(d.categoryId) && better ? rules.categoryId : d.categoryId,
     paidBy: d.paidBy ?? rules?.paidBy ?? null,
   }
@@ -172,8 +175,13 @@ const draftArgs = (d: DraftEntry, ctx: ToolContext): ToolArgs => ({
  */
 function confident(q: string, ctx: ToolContext): AssistantReply | null {
   if (isHowTo(q)) return null // the model explains the app better than canned text
-  if (Q.parseEntry(q, ctx.book, ctx.myUid, ctx.today)) return byRules(q, ctx)
-  return Q.looksLikeQuestion(q) && route(q, ctx) ? byRules(q, ctx) : null
+  const d = Q.parseEntry(q, ctx.book, ctx.myUid, ctx.today)
+  // No category found ("2000 for the plumber", or Bangla words): the model may know better, and correctDraft
+  // still keeps the user's own digits and dates.
+  if (d) return GENERIC_CATEGORIES.has(d.categoryId) ? null : byRules(q, ctx)
+  // "biggest grocery bill so far" is a question too, and the model tends to answer it with a monthly total.
+  const asks = Q.looksLikeQuestion(q) || /^(biggest|largest|highest|most expensive)\b/.test(Q.normalize(q))
+  return asks && route(q, ctx) ? byRules(q, ctx) : null
 }
 
 function byRules(q: string, ctx: ToolContext): AssistantReply {
