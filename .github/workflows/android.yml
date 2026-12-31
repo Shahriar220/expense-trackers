@@ -1,4 +1,4 @@
-# Android: test and build every change; ship a signed APK to testers from main.
+# Android: test and build every change; publish a signed APK from main.
 name: Android
 
 on:
@@ -53,7 +53,7 @@ jobs:
           retention-days: 7
 
   release:
-    name: Signed release → Firebase App Distribution
+    name: Signed release APK
     needs: check
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -112,11 +112,12 @@ jobs:
             --target "$GITHUB_SHA" --latest \
             --title "Android $VERSION" \
             --notes "Latest Android build ($VERSION), built from $(git log -1 --pretty=format:'%h: %s'). Install it over the previous version; your data stays in the cloud."
+      # Off until the repository variable APP_DISTRIBUTION_GROUPS names a tester group. See CI-CD.md.
       - name: Send to testers
-        if: env.HAS_KEYSTORE == 'true' && env.HAS_FIREBASE == 'true'
+        if: env.HAS_KEYSTORE == 'true' && env.HAS_FIREBASE == 'true' && vars.APP_DISTRIBUTION_GROUPS != ''
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-          GROUPS: ${{ vars.APP_DISTRIBUTION_GROUPS || 'family' }}
+          GROUPS: ${{ vars.APP_DISTRIBUTION_GROUPS }}
         run: |
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
           echo "$FIREBASE_SERVICE_ACCOUNT" > "$GOOGLE_APPLICATION_CREDENTIALS"
