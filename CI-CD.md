@@ -16,30 +16,19 @@ The pipeline skips any step whose secrets are missing and says so in the run, so
 
 GitHub: **Settings → Secrets and variables → Actions**.
 
-### 1. Register the web app in Firebase
+### 1. The Firebase web config (done)
 
-1. Firebase console → Project settings → **Your apps** → **Add app** → Web (`</>`). Name it "Expense Tracker Web". You don't need to tick Hosting here.
-2. Copy the values from the `firebaseConfig` it shows into repository **Variables** (not secrets; they aren't secret):
+The web app "Expense Tracker Web" is registered in Firebase, and its public config is in `.github/workflows/web.yml`. These values aren't secret: they ship in the built site, and the security rules protect the data.
 
-   | Variable | From `firebaseConfig` |
-   |---|---|
-   | `VITE_FIREBASE_API_KEY` | `apiKey` |
-   | `VITE_FIREBASE_APP_ID` | `appId` |
-   | `VITE_FIREBASE_MESSAGING_SENDER_ID` | `messagingSenderId` |
+To use another Firebase app, set repository **Variables** with the same names (`VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_APP_ID`, `VITE_FIREBASE_MESSAGING_SENDER_ID`). They override the values in the workflow.
 
-3. For local development, put the same values in `web/.env.local` (copy `web/.env.example`).
+For local development, put the same values in `web/.env.local` (copy `web/.env.example`).
 
 Google sign-in already works on the web: the `web.app` and `firebaseapp.com` domains are authorized by default. If you add a custom domain, add it under Authentication → Settings → Authorized domains.
 
 ### 2. A service account for deploys
 
-The easiest way: run this once from the repository folder. It creates the account and the `FIREBASE_SERVICE_ACCOUNT` secret for you.
-
-```bash
-npx firebase-tools init hosting:github
-```
-
-Or create it by hand: Google Cloud console → IAM → Service accounts → Create, with these roles:
+Deploys use the service account `github-deploy@expense-tracker-1f8fc.iam.gserviceaccount.com`, with these roles:
 
 - **Firebase Hosting Admin**
 - **Firebase App Distribution Admin**
@@ -47,7 +36,13 @@ Or create it by hand: Google Cloud console → IAM → Service accounts → Crea
 - **Cloud Datastore Index Admin**
 - **API Keys Viewer**
 
-Then go to Keys → Add key → JSON, and paste the whole file into a secret named `FIREBASE_SERVICE_ACCOUNT`.
+To make or replace its key:
+
+1. Google Cloud console → IAM → Service accounts → `github-deploy` → Keys → Add key → Create new key → JSON.
+2. Paste the whole file into a repository secret named `FIREBASE_SERVICE_ACCOUNT`.
+3. Delete the downloaded file, and any old key you replaced.
+
+Don't use `npx firebase-tools init hosting:github` for this. It saves the secret under a different name (`FIREBASE_SERVICE_ACCOUNT_EXPENSE_TRACKER_1F8FC`), and its account can't publish rules or send Android builds to testers.
 
 ### 3. Android release signing
 
