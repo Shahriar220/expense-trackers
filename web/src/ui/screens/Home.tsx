@@ -1,6 +1,7 @@
-import { ArrowDownLeft, ArrowUpRight, ChevronDown, ListChecks, Scale, UserPlus } from 'lucide-react'
+import { ArrowDownLeft, ArrowUpRight, ChevronDown, ListChecks, Scale, Sparkles, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
+import { ASSISTANT_NAME } from '../../core/assistantBriefing'
 import { budgetStatus, byCategory, dailyExpenses, summary } from '../../core/analytics'
 import { currentMonth, dayOfMonth, friendlyLabel, todayIso } from '../../core/dates'
 import { formatMoney } from '../../core/format'
@@ -70,6 +71,14 @@ export function Home() {
           <span className={`amt ${me && me.net > 0 ? 'income' : me && me.net < 0 ? 'expense' : ''}`}>{me ? formatMoney(me.net, b.currency) : ''}</span>
         </button>
       )}
+
+      <button className="card row" onClick={() => nav('/assistant')} style={{ padding: 16 }}>
+        <span className="cat-icon" style={{ background: 'color-mix(in srgb, var(--primary) 14%, transparent)', color: 'var(--primary)' }}><Sparkles size={20} /></span>
+        <span className="grow">
+          <span className="title" style={{ display: 'block' }}>Ask {ASSISTANT_NAME}</span>
+          <span className="sub" style={{ display: 'block' }}>Type “lunch 350 bkash”, or ask what you spent</span>
+        </span>
+      </button>
 
       <TasksCard />
 

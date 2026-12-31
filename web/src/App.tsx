@@ -21,6 +21,7 @@ const Categories = lazy(() => import('./ui/screens/Categories'))
 const Recurring = lazy(() => import('./ui/screens/Recurring'))
 const More = lazy(() => import('./ui/screens/More'))
 const Tasks = lazy(() => import('./ui/screens/Tasks'))
+const Assistant = lazy(() => import('./ui/screens/Assistant'))
 
 export default function App() {
   if (!firebaseReady) return <><Theme /><SetupNeeded /></>
@@ -59,6 +60,7 @@ function Gate() {
           <Route path="/recurring" element={<Recurring />} />
           <Route path="/more" element={<More />} />
           <Route path="/tasks" element={<Tasks />} />
+          <Route path="/assistant" element={<Assistant />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
